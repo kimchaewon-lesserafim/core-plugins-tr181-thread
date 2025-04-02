@@ -34,9 +34,6 @@ ifeq ($(CONFIG_GATEWAY)$(CONFIG_ACCESSPOINT),)
 CONFIG_GATEWAY=y
 endif
 
-# Extra variables
-VERSION_PREFIX = master_
-
 # install directories
 PREFIX ?= /usr/
 LIBDIR ?= $(PREFIX)lib/$(MACHINE)
