@@ -72,6 +72,10 @@ amxo_parser_t* PRIVATE thread_get_parser(void) {
     return app.parser;
 }
 
+const char* get_vendor_prefix(void) {
+    return GET_CHAR(amxo_parser_get_config(thread_get_parser(), "global_vendor_prefix_"), NULL);
+}
+
 static void signal_handler(int signum) {
     printf("Received signal %d\n", signum);
     switch(signum) {

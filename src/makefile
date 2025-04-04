@@ -43,13 +43,10 @@ LDFLAGS += $(STAGING_LIBDIR) -shared -fPIC -lamxc -lamxd -lamxj -lsahtrace $(she
 LDFLAGS += $(EXTRA_LDFLAGS)
 
 # targets
-all: $(TARGET_SO) $(TARGET_A)
+all: $(TARGET_SO)
 
 $(TARGET_SO): $(OBJECTS)
 	$(CC) -Wl,-soname,$(COMPONENT).so -o $(@) $(OBJECTS) $(LDFLAGS)
-
-$(TARGET_A): $(OBJECTS)
-	$(AR) rcs $(@) $^
 
 -include $(OBJECTS:.o=.d)
 

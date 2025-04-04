@@ -4,12 +4,12 @@
      * Thread datamodel
      */
     %persistent object Thread {
-        %persistent bool ManageOTBR = true;
-        %persistent string LanInterface = "br-lan";
-        %persistent string TTYDevice = "";
-        %persistent bool EnableHardwareFlowControl = false;
-        %persistent bool UseCPC = true;
-        %persistent uint32 PollingInterval {
+        %persistent %protected bool '${global_vendor_prefix_}ManageOTBR' = true;
+        %persistent string '${global_vendor_prefix_}LanInterface' = "br-lan";
+        %persistent %protected string '${global_vendor_prefix_}TTYDevice' = "";
+        %persistent %protected bool '${global_vendor_prefix_}EnableHardwareFlowControl' = false;
+        %persistent %protected bool '${global_vendor_prefix_}UseCPC' = true;
+        %persistent uint32 '${global_vendor_prefix_}PollingInterval' {
             default 60;
             on action write call polling_set_interval;
         }

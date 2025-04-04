@@ -85,14 +85,19 @@ struct deferred_function_data_t {
 
 static void handle_dataset_response(void* userdata, const char* type) {
     int ret = 0;
+    amxd_object_t* ds = NULL;
+    amxd_object_t* spobj = NULL;
+    amxd_status_t s = amxd_status_ok;
+    amxd_trans_t trans;
+    amxc_string_t str;
     amxc_var_t var;
     amxc_var_t hvar;
     amxc_var_t* hvar2;
+    amxc_var_t* secpol = NULL;
+    struct chunk_t* data = (struct chunk_t*) userdata;
 
     amxc_var_init(&var);
     amxc_var_init(&hvar);
-
-    struct chunk_t* data = (struct chunk_t*) userdata;
 
     when_null_trace(data->memory, clean, ERROR, "No data received");
     ret = amxc_var_set(jstring_t, &var, data->memory);
@@ -108,44 +113,39 @@ static void handle_dataset_response(void* userdata, const char* type) {
         hvar2 = GET_ARG(&hvar, "ActiveDataset");
     }
 
-    if(ret == amxd_status_ok) {
-        create_dm_instance(MLE_PATH ".Dataset", type);
-        amxd_object_t* ds = amxd_dm_findf(thread_get_dm(), "%s.Dataset.%s", MLE_PATH, type);
-        amxd_status_t s = amxd_status_ok;
-        amxd_trans_t trans;
-        amxd_trans_init(&trans);
-        amxd_trans_set_attr(&trans, amxd_tattr_change_ro, true);
-        amxd_trans_select_object(&trans, ds);
-        amxd_trans_set_value(cstring_t, &trans, "Status", type);
-        amxd_trans_set_value(cstring_t, &trans, "NetworkKey", GET_CHAR(hvar2, "NetworkKey"));
-        amxd_trans_set_value(cstring_t, &trans, "NetworkName", GET_CHAR(hvar2, "NetworkName"));
-        amxd_trans_set_value(cstring_t, &trans, "ExtendedPanID", GET_CHAR(hvar2, "ExtPanId"));
-        amxd_trans_set_value(cstring_t, &trans, "MeshLocalPrefix", GET_CHAR(hvar2, "MeshLocalPrefix"));
-        amxd_trans_set_value(uint16_t, &trans, "PanID", (uint16_t) amxc_var_constcast(int64_t, GET_ARG(hvar2, "PanId")));
-        amxd_trans_set_value(uint16_t, &trans, "Channel", (uint16_t) amxc_var_constcast(int64_t, GET_ARG(hvar2, "Channel")));
-        amxd_trans_set_value(cstring_t, &trans, "PSKc", GET_CHAR(hvar2, "PSKc"));
-        amxd_trans_set_value(uint32_t, &trans, "ChannelMask", (uint32_t) amxc_var_constcast(int64_t, GET_ARG(hvar2, "ChannelMask")));
-        amxd_object_t* spobj = amxd_object_findf(ds, "SecurityPolicy");
-        amxd_trans_select_object(&trans, spobj);
-        amxc_var_t* secpol = GET_ARG(hvar2, "SecurityPolicy");
-        amxc_string_t str;
-        amxc_string_init(&str, 0);
-        amxc_string_appendf(&str, "%s", GET_BOOL(secpol, "ObtainNetworkKey") ? "o" : "");
-        amxc_string_appendf(&str, "%s", GET_BOOL(secpol, "NativeCommissioning") ? "n" : "");
-        amxc_string_appendf(&str, "%s", GET_BOOL(secpol, "Routers") ? "r" : "");
-        amxc_string_appendf(&str, "%s", GET_BOOL(secpol, "ExternalCommissioning") ? "c" : "");
-        amxc_string_appendf(&str, "%s", GET_BOOL(secpol, "CommercialCommissioning") ? "C" : "");
-        amxc_string_appendf(&str, "%s", GET_BOOL(secpol, "AutonomousEnrollment") ? "e" : "");
-        amxc_string_appendf(&str, "%s", GET_BOOL(secpol, "NonCcmRouters") ? "R" : "");
-        amxd_trans_set_value(cstring_t, &trans, "Flags", amxc_string_get(&str, 0));
-        amxc_string_clean(&str);
-        amxd_trans_set_value(uint16_t, &trans, "RotationTime", (uint16_t) amxc_var_constcast(int64_t, GET_ARG(secpol, "RotationTime")));
-        s = amxd_trans_apply(&trans, thread_get_dm());
-        amxd_trans_clean(&trans);
-        if(s != amxd_status_ok) {
-            SAH_TRACE_WARNING("Transaction failed [%d]", s);
-        }
-    }
+    when_failed_trace(ret, clean, WARNING, "Could not convert json variant");
+
+    create_dm_instance(MLE_PATH ".Dataset", type);
+    ds = amxd_dm_findf(thread_get_dm(), "%s.Dataset.%s", MLE_PATH, type);
+    amxd_trans_init(&trans);
+    amxd_trans_set_attr(&trans, amxd_tattr_change_ro, true);
+    amxd_trans_select_object(&trans, ds);
+    amxd_trans_set_value(cstring_t, &trans, "Status", type);
+    amxd_trans_set_value(cstring_t, &trans, "NetworkKey", GET_CHAR(hvar2, "NetworkKey"));
+    amxd_trans_set_value(cstring_t, &trans, "NetworkName", GET_CHAR(hvar2, "NetworkName"));
+    amxd_trans_set_value(cstring_t, &trans, "ExtendedPanID", GET_CHAR(hvar2, "ExtPanId"));
+    amxd_trans_set_value(cstring_t, &trans, "MeshLocalPrefix", GET_CHAR(hvar2, "MeshLocalPrefix"));
+    amxd_trans_set_value(uint16_t, &trans, "PanID", (uint16_t) amxc_var_constcast(int64_t, GET_ARG(hvar2, "PanId")));
+    amxd_trans_set_value(uint16_t, &trans, "Channel", (uint16_t) amxc_var_constcast(int64_t, GET_ARG(hvar2, "Channel")));
+    amxd_trans_set_value(cstring_t, &trans, "PSKc", GET_CHAR(hvar2, "PSKc"));
+    amxd_trans_set_value(uint32_t, &trans, "ChannelMask", (uint32_t) amxc_var_constcast(int64_t, GET_ARG(hvar2, "ChannelMask")));
+    spobj = amxd_object_findf(ds, "SecurityPolicy");
+    amxd_trans_select_object(&trans, spobj);
+    secpol = GET_ARG(hvar2, "SecurityPolicy");
+    amxc_string_init(&str, 0);
+    amxc_string_appendf(&str, "%s", GET_BOOL(secpol, "ObtainNetworkKey") ? "o" : "");
+    amxc_string_appendf(&str, "%s", GET_BOOL(secpol, "NativeCommissioning") ? "n" : "");
+    amxc_string_appendf(&str, "%s", GET_BOOL(secpol, "Routers") ? "r" : "");
+    amxc_string_appendf(&str, "%s", GET_BOOL(secpol, "ExternalCommissioning") ? "c" : "");
+    amxc_string_appendf(&str, "%s", GET_BOOL(secpol, "CommercialCommissioning") ? "C" : "");
+    amxc_string_appendf(&str, "%s", GET_BOOL(secpol, "AutonomousEnrollment") ? "e" : "");
+    amxc_string_appendf(&str, "%s", GET_BOOL(secpol, "NonCcmRouters") ? "R" : "");
+    amxd_trans_set_value(cstring_t, &trans, "Flags", amxc_string_get(&str, 0));
+    amxc_string_clean(&str);
+    amxd_trans_set_value(uint16_t, &trans, "RotationTime", (uint16_t) amxc_var_constcast(int64_t, GET_ARG(secpol, "RotationTime")));
+    s = amxd_trans_apply(&trans, thread_get_dm());
+    amxd_trans_clean(&trans);
+    when_failed_trace(s, clean, WARNING, "Transaction failed [%d]", s);
 
 clean:
     free(data->memory);
@@ -171,7 +171,10 @@ void send_dataset_request(void) {
     SAH_TRACE_INFO("Sending dataset request");
     send_http_request("http://localhost:8081/node/dataset/active", handle_active_dataset_response, data1);
     send_http_request("http://localhost:8081/node/dataset/pending", handle_pending_dataset_response, data2);
+    return;
 exit:
+    free(data1);
+    free(data2);
     return;
 }
 

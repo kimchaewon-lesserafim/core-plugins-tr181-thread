@@ -56,6 +56,8 @@
             "Device.Thread."
         ]
     };
+
+    %global global_vendor_prefix_ = "X_PRPLWARE-COM_";
 }
 
 import "${name}.so" as "${name}";

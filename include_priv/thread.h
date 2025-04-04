@@ -101,5 +101,6 @@ int _thread_main(int reason,
 amxd_dm_t* PRIVATE thread_get_dm(void);
 
 amxo_parser_t* PRIVATE thread_get_parser(void);
+const char* get_vendor_prefix(void);
 
 #endif
