@@ -1,0 +1,155 @@
+%define {
+
+    /**
+     * Thread datamodel
+     */
+    %persistent object Thread {
+        %persistent %protected bool '${global_vendor_prefix_}ManageOTBR' = true;
+        %persistent string '${global_vendor_prefix_}LanInterface' = "br-lan";
+        %persistent %protected string '${global_vendor_prefix_}TTYDevice' = "";
+        %persistent %protected bool '${global_vendor_prefix_}EnableHardwareFlowControl' = false;
+        %persistent %protected bool '${global_vendor_prefix_}UseCPC' = true;
+        %persistent uint32 '${global_vendor_prefix_}PollingInterval' {
+            default 60;
+            on action write call polling_set_interval;
+        }
+        %persistent object BorderRouter [] {
+            on event "dm:object-changed" call set_otbr_state
+                filter 'parameters.Enable.to == true ||
+                        parameters.Enable.to == false';
+            counted with BorderRouterNumberOfEntries;
+            %persistent bool Enable = true;
+            %read-only string Status = "Stopped";
+            %unique %key string Alias;
+            %persistent %read-only string BorderAgentID;
+            %persistent %read-only string MLEReference;
+            %persistent %read-only string RoutingRef;
+        }
+        %persistent object Radio [] {
+            on event "dm:instance-added" call radio_added;
+            counted with RadioNumberOfEntries;
+            %persistent bool Enable = true;
+            %read-only string Status = "Down";
+            %unique %key string Alias;
+            %persistent %read-only string Name;
+            %read-only uint32 LastChange {
+                on action read call lastchange_read;
+            }
+            %persistent %read-only string LowerLayers;
+            %persistent %read-only uint32 MaxBitRate;
+            %persistent %read-only bool Upstream;
+            %persistent %read-only string TransmitPowerSupported;
+            %persistent %read-only int32 TransmitPower;
+            %persistent %read-only string HardwareVersion;
+            %persistent %read-only string FirmwareVersion;
+            void Scan();
+            void EnergyScan();
+            object Stats {
+                on action read call stats_object_read;
+                on action list call stats_object_list;
+                on action describe call stats_object_describe;
+                void Reset();
+            }
+        }
+        %persistent object MLE [] {
+            on event "dm:object-changed" call set_state
+                filter 'parameters.Enable.to == true ||
+                        parameters.Enable.to == false';
+            counted with MLENumberOfEntries;
+            %persistent bool Enable = false;
+            %unique %key string Alias;
+            %read-only string Status = "Down";
+            %persistent %read-only string Name;
+            %persistent %read-only uint32 LastChange;
+            %persistent %read-only string LowerLayers;
+            %persistent %read-only string SupportedStandards = "1.0,1.1,1.2,1.3";
+            %persistent %read-only string OperatingStandards = "1.3";
+            string getActiveDataset();
+            string getPendingDataset();
+            void setActiveDataset(%mandatory string tlvs);
+            void setPendingDataset(%mandatory string tlvs);
+            %persistent object LeaderData {
+                %persistent %read-only uint16 DataVersion;
+                %persistent %read-only uint16 LeaderRouterID;
+                %persistent %read-only uint32 PartitionID;
+                %persistent %read-only uint16 StableDataVersion;
+                %persistent %read-only uint16 Weighting;
+            }
+
+            %persistent object Dataset [] {
+                counted with DatasetNumberOfEntries;
+                %persistent %read-only string Status; // Active or Pending;
+                %unique %key string Alias;
+                %persistent %read-only datetime TimeStamp;
+                %persistent %read-only uint32 DelayTimer;
+                %persistent %read-only uint16 Channel;
+                %persistent %read-only string NetworkName;
+                %persistent %read-only uint16 PanID;
+                %persistent %read-only string ExtendedPanID;
+                %persistent %read-only string MeshLocalPrefix;
+                %persistent %read-only uint32 ChannelMask;
+                %persistent %read-only string PSKc;
+                %persistent %read-only string NetworkKey;
+                %persistent object SecurityPolicy {
+                    %persistent %read-only uint16 RotationTime;
+                    %persistent %read-only string Flags;
+                }
+            }
+            %persistent object AssociatedNode [] {
+                %unique %key string Alias;
+                %persistent %read-only datetime LastContactTime;
+                %persistent %read-only string ExtendedMAC;
+                %persistent %read-only uint16 Rloc16;
+                %persistent %read-only string RoutingRole;
+                %persistent %read-only string Mode;
+                %persistent object Route [] {
+                    %persistent %read-only uint16 RouteID;
+                    %persistent %read-only uint16 PathCost;
+                    %persistent %read-only uint16 LQIn;
+                    %persistent %read-only uint16 LQOut;
+                }
+                %persistent object IPv6Address [] {
+                    %unique %key string Alias;
+                    %persistent %read-only string Type;
+                    %persistent %read-only string IPAddress;
+                }
+                %persistent object Neighbor [] {
+                    %persistent %read-only string NodeReference;
+                    %persistent %read-only uint32 AvgRSSI;
+                }
+            }
+            object Stats {
+                %read-only uint64 BytesSent;
+                %read-only uint64 BytesReceived;
+                %read-only uint64 PacketsSent;
+                %read-only uint64 PacketsReceived;
+                %read-only uint32 ErrorsSent;
+                %read-only uint32 ErrorsReceived;
+                %read-only uint32 DiscardPacketsSent;
+                %read-only uint32 DiscardPacketsReceived;
+                %read-only uint64 UnicastPacketsSent;
+                %read-only uint64 UnicastPacketsReceived;
+                %read-only uint64 MulticastPacketsSent;
+                %read-only uint64 MulticastPacketsReceived;
+                %read-only uint64 BroadcastPacketsSent;
+                %read-only uint64 BroadcastPacketsReceived;
+                %read-only uint32 UnknownProtoPacketsReceived;
+                void Reset();
+            }
+        }
+
+        %persistent object Node [] {
+            on event "dm:object-changed" call setup_firewall
+                filter 'parameters.Connected.from == false &&
+                        parameters.Connected.to == true';
+            %unique %key string Alias;
+            %persistent %read-only string ExtendedMAC;
+            %read-only bool Connected;
+            %persistent %read-only string MLEReference;
+        }
+    }
+}
+
+%populate {
+}
+
