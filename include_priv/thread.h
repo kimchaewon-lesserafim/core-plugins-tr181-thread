@@ -68,6 +68,7 @@
 #include <amxo/amxo.h>
 #include <amxo/amxo_save.h>
 
+#define DEVICE_DM "Device"
 #define THREAD_DM "Thread"
 
 #define BORDERROUTER "BorderRouter"

@@ -304,7 +304,7 @@ static void handle_nodeinfo_response(void* userdata) {
         const char* state = GET_CHAR(&hvar, "State");
         bool connected = state && (!strcmp(state, "leader") || !strcmp(state, "router") || !strcmp(state, "child"));
         amxd_trans_set_value(bool, &trans, "Connected", connected);
-        amxd_trans_set_value(cstring_t, &trans, "MLEReference", MLE_PATH);
+        amxd_trans_set_value(cstring_t, &trans, "MLEReference", DEVICE_DM "." MLE_PATH);
         s = amxd_trans_apply(&trans, thread_get_dm());
         amxd_trans_clean(&trans);
         if(s != amxd_status_ok) {
@@ -402,6 +402,7 @@ void init_rest(void) {
     init_dm_radio();
     create_dm_instance(THREAD_DM "." MLE, MLE_NAME);
     create_dm_instance(THREAD_DM "." BORDERROUTER, BR_NAME);
-    set_dm_param(BR_PATH, "MLEReference", MLE_PATH);
+    set_dm_param(BR_PATH, "MLEReference", DEVICE_DM "." MLE_PATH);
+    set_dm_param(MLE_PATH, "LowerLayers", DEVICE_DM "." RADIO_PATH);
 }
 
