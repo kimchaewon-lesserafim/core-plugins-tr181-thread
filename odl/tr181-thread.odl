@@ -60,6 +60,7 @@
     %global global_vendor_prefix_ = "X_PRPLWARE-COM_";
 }
 
+import "mod-dmext.so";
 import "${name}.so" as "${name}";
 
 include "${definition_file}";

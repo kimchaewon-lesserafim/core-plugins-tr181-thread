@@ -33,7 +33,7 @@
             %read-only string Status = "Down";
             %unique %key string Alias;
             %persistent %read-only string Name;
-            %read-only uint32 LastChange {
+            %read-only %volatile uint32 LastChange {
                 on action read call lastchange_read;
             }
             %persistent %read-only string LowerLayers;
@@ -87,7 +87,9 @@
                 %persistent %read-only string NetworkName;
                 %persistent %read-only uint16 PanID;
                 %persistent %read-only string ExtendedPanID;
-                %persistent %read-only string MeshLocalPrefix;
+                %persistent %read-only string MeshLocalPrefix {
+                    on action validate call is_valid_ipv6_prefix;
+                }
                 %persistent %read-only uint32 ChannelMask;
                 %persistent %read-only string PSKc;
                 %persistent %read-only string NetworkKey;
@@ -112,7 +114,9 @@
                 %persistent object IPv6Address [] {
                     %unique %key string Alias;
                     %persistent %read-only string Type;
-                    %persistent %read-only string IPAddress;
+                    %persistent %read-only string IPAddress{
+                        on action validate call is_valid_ipv6;
+                    }
                 }
                 %persistent object Neighbor [] {
                     %persistent %read-only string NodeReference;
