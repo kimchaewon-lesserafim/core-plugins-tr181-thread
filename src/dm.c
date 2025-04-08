@@ -63,6 +63,7 @@
 #include "dm.h"
 #include "otbr.h"
 #include "rest.h"
+#include "topology.h"
 
 #define ME "thread"
 
@@ -221,6 +222,18 @@ amxd_status_t _MLE_setPendingDataset(UNUSED amxd_object_t* obj,
     const char* tlvs = GET_CHAR(args, "tlvs");
 
     send_dataset_put_request(tlvs, false);
+
+    status = amxd_status_ok;
+    return status;
+}
+
+amxd_status_t _Thread_PollTopology(UNUSED amxd_object_t* obj,
+                                   UNUSED amxd_function_t* func,
+                                   UNUSED amxc_var_t* args,
+                                   UNUSED amxc_var_t* ret) {
+    amxd_status_t status = amxd_status_unknown_error;
+
+    send_topology_request();
 
     status = amxd_status_ok;
     return status;

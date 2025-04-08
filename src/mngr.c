@@ -138,6 +138,7 @@ amxd_status_t _polling_set_interval(amxd_object_t* object,
     return status;
 }
 
+
 void init_thread_service(void) {
     start_polling_timer();
     if(init_webservice_connection() < 0) {

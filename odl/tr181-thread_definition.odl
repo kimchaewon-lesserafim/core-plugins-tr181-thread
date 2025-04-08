@@ -13,6 +13,7 @@
             default 60;
             on action write call polling_set_interval;
         }
+        void '${global_vendor_prefix_}PollTopology'()<!import:tr181-thread:_Thread_PollTopology!>;
         %persistent object BorderRouter [] {
             on event "dm:object-changed" call set_otbr_state
                 filter 'parameters.Enable.to == true ||
@@ -115,7 +116,6 @@
                 }
                 %persistent object Neighbor [] {
                     %persistent %read-only string NodeReference;
-                    %persistent %read-only uint32 AvgRSSI;
                 }
             }
             object Stats {
