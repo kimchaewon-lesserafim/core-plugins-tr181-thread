@@ -78,15 +78,21 @@
  */
 
 
+#define TYPE_NETLINK 0
+#define TYPE_MLE 1
+
+static amxd_status_t read_mle_stats_cli(amxc_var_t* result);
+
 /**
  * Overwrite the read function for the stats object
  */
-amxd_status_t _stats_object_read(UNUSED amxd_object_t* object,
-                                 UNUSED amxd_param_t* param,
-                                 UNUSED amxd_action_t reason,
-                                 const amxc_var_t* const args,
-                                 amxc_var_t* const retval,
-                                 UNUSED void* priv) {
+static amxd_status_t stats_object_read(UNUSED amxd_object_t* object,
+                                       UNUSED amxd_param_t* param,
+                                       UNUSED amxd_action_t reason,
+                                       const amxc_var_t* const args,
+                                       amxc_var_t* const retval,
+                                       UNUSED void* priv,
+                                       int type) {
     amxd_status_t status = amxd_status_ok;
     amxc_string_t filter;
     amxc_var_t param_descr;
@@ -102,7 +108,14 @@ amxd_status_t _stats_object_read(UNUSED amxd_object_t* object,
     amxc_var_init(&stats);
     amxc_var_set_type(&stats, AMXC_VAR_ID_HTABLE);
 
-    retrieve_netlink_stats(&stats);
+    if(type == TYPE_NETLINK) {
+        retrieve_netlink_stats(&stats);
+    } else if(type == TYPE_MLE) {
+        read_mle_stats_cli(&stats);
+    } else {
+        SAH_TRACE_ERROR("invalid type");
+        goto exit;
+    }
 
     if(amxc_string_get(&filter, 0) != NULL) {
         when_failed_trace(amxp_expr_new(&expr, amxc_string_get(&filter, 0)), exit, ERROR, "Could not create expression");
@@ -132,22 +145,48 @@ exit:
     amxc_string_clean(&filter);
     return status;
 }
+amxd_status_t _stats_object_read_netlink(amxd_object_t* object,
+                                         amxd_param_t* param,
+                                         amxd_action_t reason,
+                                         const amxc_var_t* const args,
+                                         amxc_var_t* const retval,
+                                         void* priv) {
+    return stats_object_read(object, param, reason, args, retval, priv, TYPE_NETLINK);
+}
+amxd_status_t _stats_object_read_mle(amxd_object_t* object,
+                                     amxd_param_t* param,
+                                     amxd_action_t reason,
+                                     const amxc_var_t* const args,
+                                     amxc_var_t* const retval,
+                                     void* priv) {
+    return stats_object_read(object, param, reason, args, retval, priv, TYPE_MLE);
+}
 
 /**
  * Overwrite the list function for the stats object
  */
-amxd_status_t _stats_object_list(amxd_object_t* object,
-                                 amxd_param_t* param,
-                                 amxd_action_t reason,
-                                 const amxc_var_t* const args,
-                                 amxc_var_t* const retval,
-                                 void* priv) {
+static amxd_status_t stats_object_list(amxd_object_t* object,
+                                       amxd_param_t* param,
+                                       amxd_action_t reason,
+                                       const amxc_var_t* const args,
+                                       amxc_var_t* const retval,
+                                       void* priv,
+                                       int type) {
     amxd_status_t status = amxd_status_ok;
     amxc_var_t* params = NULL;
     amxc_var_t stats;
     amxc_var_init(&stats);
     amxc_var_set_type(&stats, AMXC_VAR_ID_HTABLE);
-    retrieve_netlink_stats(&stats);
+
+    if(type == TYPE_NETLINK) {
+        retrieve_netlink_stats(&stats);
+    } else if(type == TYPE_MLE) {
+        read_mle_stats_cli(&stats);
+    } else {
+        SAH_TRACE_ERROR("invalid type");
+        goto exit;
+    }
+
     status = amxd_action_object_list(object,
                                      param,
                                      reason,
@@ -164,16 +203,33 @@ exit:
     amxc_var_clean(&stats);
     return status;
 }
-
-/**
- * Overwrite the describe function for the stats object
- */
-amxd_status_t _stats_object_describe(amxd_object_t* object,
+amxd_status_t _stats_object_list_netlink(amxd_object_t* object,
+                                         amxd_param_t* param,
+                                         amxd_action_t reason,
+                                         const amxc_var_t* const args,
+                                         amxc_var_t* const retval,
+                                         void* priv) {
+    return stats_object_list(object, param, reason, args, retval, priv, TYPE_NETLINK);
+}
+amxd_status_t _stats_object_list_mle(amxd_object_t* object,
                                      amxd_param_t* param,
                                      amxd_action_t reason,
                                      const amxc_var_t* const args,
                                      amxc_var_t* const retval,
                                      void* priv) {
+    return stats_object_list(object, param, reason, args, retval, priv, TYPE_MLE);
+}
+
+/**
+ * Overwrite the describe function for the stats object
+ */
+static amxd_status_t stats_object_describe(amxd_object_t* object,
+                                           amxd_param_t* param,
+                                           amxd_action_t reason,
+                                           const amxc_var_t* const args,
+                                           amxc_var_t* const retval,
+                                           void* priv,
+                                           int type) {
     amxd_status_t status = amxd_status_ok;
     amxc_var_t stats;
     amxc_var_t* params = NULL;
@@ -188,7 +244,16 @@ amxd_status_t _stats_object_describe(amxd_object_t* object,
     params = amxc_var_get_path(retval, "parameters", AMXC_VAR_FLAG_DEFAULT);
     amxc_var_init(&stats);
     amxc_var_set_type(&stats, AMXC_VAR_ID_HTABLE);
-    retrieve_netlink_stats(&stats);
+
+    if(type == TYPE_NETLINK) {
+        retrieve_netlink_stats(&stats);
+    } else if(type == TYPE_MLE) {
+        read_mle_stats_cli(&stats);
+    } else {
+        SAH_TRACE_ERROR("invalid type");
+        goto exit;
+    }
+
     amxc_htable_for_each(it, amxc_var_constcast(amxc_htable_t, &stats)) {
         const char* statname = amxc_htable_it_get_key(it);
         amxc_var_t* statvalue = amxc_var_from_htable_it(it);
@@ -206,5 +271,46 @@ amxd_status_t _stats_object_describe(amxd_object_t* object,
     }
 exit:
     amxc_var_clean(&stats);
+    return status;
+}
+amxd_status_t _stats_object_describe_netlink(amxd_object_t* object,
+                                             amxd_param_t* param,
+                                             amxd_action_t reason,
+                                             const amxc_var_t* const args,
+                                             amxc_var_t* const retval,
+                                             void* priv) {
+    return stats_object_describe(object, param, reason, args, retval, priv, TYPE_NETLINK);
+}
+amxd_status_t _stats_object_describe_mle(amxd_object_t* object,
+                                         amxd_param_t* param,
+                                         amxd_action_t reason,
+                                         const amxc_var_t* const args,
+                                         amxc_var_t* const retval,
+                                         void* priv) {
+    return stats_object_describe(object, param, reason, args, retval, priv, TYPE_MLE);
+}
+
+static amxd_status_t read_mle_stats_cli(amxc_var_t* result) {
+    FILE* fp;
+    char line[1024] = {0};
+    amxd_status_t status = amxd_status_unknown_error;
+
+    fp = popen("ot-ctl counters mac", "r");
+    when_null_trace(fp, exit, ERROR, "Could not get MLE counters");
+
+    //amxc_var_t* entry = amxc_var_add(amxc_htable_t, result, NULL);
+    while(fgets(line, sizeof(line), fp)) {
+        int val = 0;
+        char name[200] = {0};
+        int ret = sscanf(line, "%[^:]: %d", name, &val);
+        char* trimmedname = name + strspn(name, " \t");
+        if(ret == 2) {
+            amxc_var_add_key(int32_t, result, trimmedname, val);
+        }
+    }
+    pclose(fp);
+
+    status = amxd_status_ok;
+exit:
     return status;
 }

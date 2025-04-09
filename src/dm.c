@@ -64,6 +64,7 @@
 #include "otbr.h"
 #include "rest.h"
 #include "topology.h"
+#include "stats.h"
 
 #define ME "thread"
 

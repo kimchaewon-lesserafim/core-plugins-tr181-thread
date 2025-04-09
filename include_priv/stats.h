@@ -55,22 +55,40 @@
 #define _STATS_H
 
 
-amxd_status_t _stats_object_read(amxd_object_t* object,
-                                 amxd_param_t* param,
-                                 amxd_action_t reason,
-                                 const amxc_var_t* const args,
-                                 amxc_var_t* const retval,
-                                 void* priv);
-amxd_status_t _stats_object_list(amxd_object_t* object,
-                                 amxd_param_t* param,
-                                 amxd_action_t reason,
-                                 const amxc_var_t* const args,
-                                 amxc_var_t* const retval,
-                                 void* priv);
-amxd_status_t _stats_object_describe(amxd_object_t* object,
+amxd_status_t _stats_object_read_netlink(amxd_object_t* object,
+                                         amxd_param_t* param,
+                                         amxd_action_t reason,
+                                         const amxc_var_t* const args,
+                                         amxc_var_t* const retval,
+                                         void* priv);
+amxd_status_t _stats_object_read_mle(amxd_object_t* object,
                                      amxd_param_t* param,
                                      amxd_action_t reason,
                                      const amxc_var_t* const args,
                                      amxc_var_t* const retval,
                                      void* priv);
+amxd_status_t _stats_object_list_netlink(amxd_object_t* object,
+                                         amxd_param_t* param,
+                                         amxd_action_t reason,
+                                         const amxc_var_t* const args,
+                                         amxc_var_t* const retval,
+                                         void* priv);
+amxd_status_t _stats_object_list_mle(amxd_object_t* object,
+                                     amxd_param_t* param,
+                                     amxd_action_t reason,
+                                     const amxc_var_t* const args,
+                                     amxc_var_t* const retval,
+                                     void* priv);
+amxd_status_t _stats_object_describe_netlink(amxd_object_t* object,
+                                             amxd_param_t* param,
+                                             amxd_action_t reason,
+                                             const amxc_var_t* const args,
+                                             amxc_var_t* const retval,
+                                             void* priv);
+amxd_status_t _stats_object_describe_mle(amxd_object_t* object,
+                                         amxd_param_t* param,
+                                         amxd_action_t reason,
+                                         const amxc_var_t* const args,
+                                         amxc_var_t* const retval,
+                                         void* priv);
 #endif

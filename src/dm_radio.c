@@ -136,12 +136,10 @@ void update_radio_timestamp(amxd_object_t* radio_obj) {
 static amxd_status_t scan_cli(amxc_var_t* result) {
     FILE* fp;
     char line[1024] = {0};
+    amxd_status_t status = amxd_status_unknown_error;
 
     fp = popen("ot-ctl scan", "r");
-    if(!fp) {
-        SAH_TRACE_ERROR("Could not start scan");
-        return amxd_status_unknown_error;
-    }
+    when_null_trace(fp, exit, ERROR, "Could not start scan");
 
     while(fgets(line, sizeof(line), fp)) {
         char id[10];
@@ -161,18 +159,18 @@ static amxd_status_t scan_cli(amxc_var_t* result) {
         }
     }
     pclose(fp);
-    return amxd_status_ok;
+    status = amxd_status_ok;
+exit:
+    return status;
 }
 
 static amxd_status_t energyscan_cli(amxc_var_t* result) {
     FILE* fp;
     char line[1024] = {0};
+    amxd_status_t status = amxd_status_unknown_error;
 
     fp = popen("ot-ctl scan energy", "r");
-    if(!fp) {
-        SAH_TRACE_ERROR("Could not start scan");
-        return amxd_status_unknown_error;
-    }
+    when_null_trace(fp, exit, ERROR, "Could not start scan");
 
     while(fgets(line, sizeof(line), fp)) {
         int channel = 0;
@@ -185,7 +183,9 @@ static amxd_status_t energyscan_cli(amxc_var_t* result) {
         }
     }
     pclose(fp);
-    return amxd_status_ok;
+    status = amxd_status_ok;
+exit:
+    return status;
 }
 
 amxd_status_t _Radio_Scan(UNUSED amxd_object_t* obj,

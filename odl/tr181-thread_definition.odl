@@ -46,9 +46,9 @@
             void Scan();
             void EnergyScan();
             object Stats {
-                on action read call stats_object_read;
-                on action list call stats_object_list;
-                on action describe call stats_object_describe;
+                on action read call stats_object_read_netlink;
+                on action list call stats_object_list_netlink;
+                on action describe call stats_object_describe_netlink;
                 void Reset();
             }
         }
@@ -123,21 +123,9 @@
                 }
             }
             object Stats {
-                %read-only uint64 BytesSent;
-                %read-only uint64 BytesReceived;
-                %read-only uint64 PacketsSent;
-                %read-only uint64 PacketsReceived;
-                %read-only uint32 ErrorsSent;
-                %read-only uint32 ErrorsReceived;
-                %read-only uint32 DiscardPacketsSent;
-                %read-only uint32 DiscardPacketsReceived;
-                %read-only uint64 UnicastPacketsSent;
-                %read-only uint64 UnicastPacketsReceived;
-                %read-only uint64 MulticastPacketsSent;
-                %read-only uint64 MulticastPacketsReceived;
-                %read-only uint64 BroadcastPacketsSent;
-                %read-only uint64 BroadcastPacketsReceived;
-                %read-only uint32 UnknownProtoPacketsReceived;
+                on action read call stats_object_read_mle;
+                on action list call stats_object_list_mle;
+                on action describe call stats_object_describe_mle;
                 void Reset();
             }
         }
