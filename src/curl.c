@@ -196,6 +196,28 @@ exit:
     return;
 }
 
+void send_http_put_json_request(const char* url, const char* putdata, void* userdata) {
+    (void) userdata;
+    CURLcode res;
+    CURL* handle = NULL;
+
+    when_null_trace(putdata, exit, WARNING, "Aborting PUT command: no data supplied");
+    handle = curl_easy_init();
+
+    my_curl_easy_setopt(handle, CURLOPT_POSTFIELDSIZE, (long) strlen(putdata));
+    my_curl_easy_setopt(handle, CURLOPT_COPYPOSTFIELDS, putdata);
+    my_curl_easy_setopt(handle, CURLOPT_CUSTOMREQUEST, "PUT");
+    my_curl_easy_setopt(handle, CURLOPT_URL, url);
+
+    httpreq_cb_add(handle, NULL, NULL, NULL);
+
+    curl_multi_add_handle(multi, handle);
+    SAH_TRACE_INFO("Sending http PUT request [%s]", url);
+
+exit:
+    return;
+}
+
 void send_http_request_with_header(const char* url, httpreq_cb_fn_t func, const char* header, struct chunk_t* chunk, void* userdata) {
     CURLcode res;
     CURL* handle = curl_easy_init();

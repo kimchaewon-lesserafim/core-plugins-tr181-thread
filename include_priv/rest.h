@@ -59,6 +59,7 @@ void send_nodeinfo_request(void);
 void send_coprocessorinfo_request(void);
 amxd_status_t send_dataset_tlvs_request(deferred_userdata_t* du, bool active);
 void send_dataset_put_request(const char* tlvs, bool active);
+void send_dataset_put_json_request(const char* jsonstring);
 void send_thread_set_state_request(bool enable);
 void init_rest(void);
 

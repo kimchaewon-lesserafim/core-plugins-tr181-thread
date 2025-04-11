@@ -120,6 +120,56 @@ amxd_status_t set_dm_param_bool(const char* path, const char* name, bool value) 
     return s;
 }
 
+
+char* get_prefixed_cstring_param(amxd_object_t* object, const char* param) {
+    char* value = NULL;
+    amxd_status_t status;
+    const char* prefix = get_vendor_prefix();
+
+    amxc_string_t prefix_param;
+    amxc_string_init(&prefix_param, 0);
+    when_failed_trace(amxc_string_setf(&prefix_param, "%s%s", prefix, param), exit, ERROR, "Failed to construct prefixed param: %s%s", prefix, param);
+
+    value = amxd_object_get_value(cstring_t, object, amxc_string_get(&prefix_param, 0), &status);
+    if(status != amxd_status_ok) {
+        SAH_TRACEZ_ERROR(ME, "Failed to read prefixed param: %s%s", prefix, param);
+    }
+
+exit:
+    amxc_string_clean(&prefix_param);
+    return value;
+}
+
+bool get_prefixed_bool_param(amxd_object_t* object, const char* param) {
+    bool value = false;
+    amxd_status_t status;
+    const char* prefix = get_vendor_prefix();
+
+    amxc_string_t prefix_param;
+    amxc_string_init(&prefix_param, 0);
+    when_failed_trace(amxc_string_setf(&prefix_param, "%s%s", prefix, param), exit, ERROR, "Failed to construct prefixed param: %s%s", prefix, param);
+
+    value = amxd_object_get_value(bool, object, amxc_string_get(&prefix_param, 0), &status);
+    if(status != amxd_status_ok) {
+        SAH_TRACEZ_ERROR(ME, "Failed to read prefixed param: %s%s", prefix, param);
+    }
+
+exit:
+    amxc_string_clean(&prefix_param);
+    return value;
+}
+
+void set_prefixed_bool_param(const char* path, const char* param, bool value) {
+    const char* prefix = get_vendor_prefix();
+    amxc_string_t prefix_param;
+    amxc_string_init(&prefix_param, 0);
+    when_failed_trace(amxc_string_setf(&prefix_param, "%s%s", prefix, param), exit, ERROR, "Failed to construct prefixed param: %s%s", prefix, param);
+    set_dm_param_bool(path, amxc_string_get(&prefix_param, 0), value);
+
+exit:
+    amxc_string_clean(&prefix_param);
+}
+
 void _BorderRouter_set_otbr_state(UNUSED const char* const sig_name,
                                   const amxc_var_t* const data,
                                   UNUSED void* const priv) {

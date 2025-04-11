@@ -186,6 +186,10 @@ void send_dataset_put_request(const char* tlvs, bool active) {
     }
 }
 
+void send_dataset_put_json_request(const char* jsonstring) {
+    send_http_put_json_request("http://localhost:8081/node/dataset/active", jsonstring, NULL);
+}
+
 static void handle_dataset_tlvs_response(void* userdata) {
     int ret = 0;
     struct deferred_function_data_t* df = (struct deferred_function_data_t*) userdata;

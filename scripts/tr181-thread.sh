@@ -2,6 +2,7 @@
 name="tr181-thread"
 
 pidfile="/var/run/${name}.pid"
+envfile="/etc/environment"
 
 case $1 in
     start|boot)
@@ -13,6 +14,10 @@ case $1 in
             rm ${pidfile}
         fi
         echo 0 > /proc/sys/net/ipv6/conf/default/disable_ipv6
+        if [ -f ${envfile} ]; then
+            source ${envfile}
+            export THREAD_PANID THREAD_EXT_PANID THREAD_NETWORK_NAME THREAD_NETWORK_KEY
+        fi
         ${name} -D
         ;;
     stop|shutdown)

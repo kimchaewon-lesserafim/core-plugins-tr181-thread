@@ -124,51 +124,6 @@ static void slot_proc_stop(const char* const sig_name,
     start_restart_otbr_timer();
 }
 
-static char* get_prefixed_cstring_param(amxd_object_t* object, const char* param) {
-    char* value = NULL;
-    amxd_status_t status;
-    const char* prefix = get_vendor_prefix();
-
-    amxc_string_t prefix_param;
-    amxc_string_init(&prefix_param, 0);
-
-    if(amxc_string_setf(&prefix_param, "%s%s", prefix, param) != 0) {
-        SAH_TRACEZ_ERROR(ME, "Failed to construct prefixed param: %s%s", prefix, param);
-        goto exit;
-    }
-
-    value = amxd_object_get_value(cstring_t, object, amxc_string_get(&prefix_param, 0), &status);
-    if(status != amxd_status_ok) {
-        SAH_TRACEZ_ERROR(ME, "Failed to read prefixed param: %s%s", prefix, param);
-    }
-
-exit:
-    amxc_string_clean(&prefix_param);
-    return value;
-}
-
-static bool get_prefixed_bool_param(amxd_object_t* object, const char* param) {
-    bool value = false;
-    amxd_status_t status;
-    const char* prefix = get_vendor_prefix();
-
-    amxc_string_t prefix_param;
-    amxc_string_init(&prefix_param, 0);
-
-    if(amxc_string_setf(&prefix_param, "%s%s", prefix, param) != 0) {
-        SAH_TRACEZ_ERROR(ME, "Failed to construct prefixed param: %s%s", prefix, param);
-        goto exit;
-    }
-
-    value = amxd_object_get_value(bool, object, amxc_string_get(&prefix_param, 0), &status);
-    if(status != amxd_status_ok) {
-        SAH_TRACEZ_ERROR(ME, "Failed to read prefixed param: %s%s", prefix, param);
-    }
-
-exit:
-    amxc_string_clean(&prefix_param);
-    return value;
-}
 
 static void start_otbr_agent(bool force) {
     char* lan_itf = NULL;

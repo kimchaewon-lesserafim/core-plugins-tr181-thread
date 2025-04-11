@@ -64,6 +64,9 @@ typedef struct deferred_userdata_t {
 amxd_status_t create_dm_instance(const char* path, const char* key);
 amxd_status_t set_dm_param(const char* path, const char* name, const char* value);
 amxd_status_t set_dm_param_bool(const char* path, const char* name, bool value);
+char* get_prefixed_cstring_param(amxd_object_t* object, const char* param);
+bool get_prefixed_bool_param(amxd_object_t* object, const char* param);
+void set_prefixed_bool_param(const char* path, const char* param, bool value);
 
 // Functions mapping to TR181 DM functions:
 

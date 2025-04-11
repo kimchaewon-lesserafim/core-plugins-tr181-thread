@@ -55,8 +55,10 @@
 #include <stdlib.h>
 #include <sys/socket.h>
 #include <strings.h>
+#include <sys/stat.h>
 
 #include <debug/sahtrace.h>
+#include <debug/sahtrace_macros.h>
 
 #include "thread.h"
 #include "dm.h"
@@ -138,6 +140,34 @@ amxd_status_t _polling_set_interval(amxd_object_t* object,
     return status;
 }
 
+static void handle_first_start(amxp_timer_t* timer, UNUSED void* priv) {
+    struct stat st = {0};
+    set_prefixed_bool_param(THREAD_DM, "FirstStart", false);
+
+    if(stat(FIRSTSTARTENV, &st) == 0) {
+        amxc_string_t jsonstr;
+        char* threadpanid = getenv("THREAD_PANID");
+        char* threadextpanid = getenv("THREAD_EXT_PANID");
+        char* threadnetworkname = getenv("THREAD_NETWORK_NAME");
+        char* threadnetworkkey = getenv("THREAD_NETWORK_KEY");
+
+        SAH_TRACE_INFO("First start: loading environment thread data");
+        when_null_trace(threadpanid && threadextpanid && threadnetworkname && threadnetworkkey,
+                        exit, WARNING, "No preconfigured dataset found [%s %s %s %s]",
+                        threadpanid, threadextpanid, threadnetworkname, threadnetworkkey);
+
+        when_failed_trace(system("ot-ctl dataset init new"), exit, ERROR, "Could not init random dataset");
+
+        amxc_string_init(&jsonstr, 0);
+        amxc_string_setf(&jsonstr, "{\"PanId\":%ld,\"ExtPanId\":\"%s\",\"NetworkName\":\"%s\",\"NetworkKey\":\"%s\"}",
+                         strtol(threadpanid, NULL, 16), threadextpanid, threadnetworkname, threadnetworkkey);
+        send_dataset_put_json_request(amxc_string_get(&jsonstr, 0));
+        amxc_string_clean(&jsonstr);
+    }
+exit:
+    amxp_timer_delete(&timer);
+    return;
+}
 
 void init_thread_service(void) {
     start_polling_timer();
@@ -151,6 +181,13 @@ void init_thread_service(void) {
     init_otbr();
     if(init_netlink_connection() < 0) {
         SAH_TRACE_ERROR("Cannot init netlink connection");
+    }
+    // if first start, read env vars to dataset if exists
+    if(get_prefixed_bool_param(amxd_dm_findf(thread_get_dm(), THREAD_DM), "FirstStart")) {
+        // delay 3s to get otbr to init before sending it a request.
+        amxp_timer_t* fs_timer = NULL;
+        amxp_timer_new(&fs_timer, handle_first_start, NULL);
+        amxp_timer_start(fs_timer, 3000);
     }
 }
 

@@ -45,6 +45,7 @@
         type = "stdout",
         level = 500
     };
+    trace-zones = ["thread"];
 
     uris = [
     ];
