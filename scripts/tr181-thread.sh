@@ -16,7 +16,7 @@ case $1 in
         echo 0 > /proc/sys/net/ipv6/conf/default/disable_ipv6
         if [ -f ${envfile} ]; then
             source ${envfile}
-            export THREAD_PANID THREAD_EXT_PANID THREAD_NETWORK_NAME THREAD_NETWORK_KEY
+            export THREAD_DATASET="{\"PanId\":$((16#${THREAD_PANID})),\"ExtPanId\":\"${THREAD_EXT_PANID}\",\"NetworkName\":\"${THREAD_NETWORK_NAME}\",\"NetworkKey\":\"${THREAD_NETWORK_KEY}\"}"
         fi
         ${name} -D
         ;;

@@ -145,24 +145,11 @@ static void handle_first_start(amxp_timer_t* timer, UNUSED void* priv) {
     set_prefixed_bool_param(THREAD_DM, "FirstStart", false);
 
     if(stat(FIRSTSTARTENV, &st) == 0) {
-        amxc_string_t jsonstr;
-        char* threadpanid = getenv("THREAD_PANID");
-        char* threadextpanid = getenv("THREAD_EXT_PANID");
-        char* threadnetworkname = getenv("THREAD_NETWORK_NAME");
-        char* threadnetworkkey = getenv("THREAD_NETWORK_KEY");
-
+        const char* thread_dataset = getenv("THREAD_DATASET");
         SAH_TRACE_INFO("First start: loading environment thread data");
-        when_null_trace(threadpanid && threadextpanid && threadnetworkname && threadnetworkkey,
-                        exit, WARNING, "No preconfigured dataset found [%s %s %s %s]",
-                        threadpanid, threadextpanid, threadnetworkname, threadnetworkkey);
-
+        when_null_trace(thread_dataset, exit, WARNING, "No preconfigured dataset found");
         when_failed_trace(system("ot-ctl dataset init new"), exit, ERROR, "Could not init random dataset");
-
-        amxc_string_init(&jsonstr, 0);
-        amxc_string_setf(&jsonstr, "{\"PanId\":%ld,\"ExtPanId\":\"%s\",\"NetworkName\":\"%s\",\"NetworkKey\":\"%s\"}",
-                         strtol(threadpanid, NULL, 16), threadextpanid, threadnetworkname, threadnetworkkey);
-        send_dataset_put_json_request(amxc_string_get(&jsonstr, 0));
-        amxc_string_clean(&jsonstr);
+        send_dataset_put_json_request(thread_dataset);
     }
 exit:
     amxp_timer_delete(&timer);
