@@ -64,9 +64,18 @@ typedef struct deferred_userdata_t {
 amxd_status_t create_dm_instance(const char* path, const char* key);
 amxd_status_t set_dm_param(const char* path, const char* name, const char* value);
 amxd_status_t set_dm_param_bool(const char* path, const char* name, bool value);
-char* get_prefixed_cstring_param(amxd_object_t* object, const char* param);
-bool get_prefixed_bool_param(amxd_object_t* object, const char* param);
 void set_prefixed_bool_param(const char* path, const char* param, bool value);
+
+#define DEFINE_GET_PREFIXED_SIG(type) \
+    type get_prefixed_ ## type(amxd_object_t * object, const char* param);
+
+#define get_prefixed_value(type, object, name) \
+    get_prefixed_ ## type(object, name)
+
+// Generate helpers functions for reading types: cstring_t, bool, uint32_t
+DEFINE_GET_PREFIXED_SIG(cstring_t)
+DEFINE_GET_PREFIXED_SIG(bool)
+DEFINE_GET_PREFIXED_SIG(uint32_t)
 
 // Functions mapping to TR181 DM functions:
 

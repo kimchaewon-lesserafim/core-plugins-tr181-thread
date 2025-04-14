@@ -74,32 +74,9 @@
 
 static amxp_timer_t* polling_timer = NULL;
 
-static uint32_t get_prefixed_uint32_param(amxd_object_t* object, const char* param) {
-    uint32_t value = 0;
-    amxd_status_t status;
-    const char* prefix = get_vendor_prefix();
-
-    amxc_string_t prefix_param;
-    amxc_string_init(&prefix_param, 0);
-
-    if(amxc_string_setf(&prefix_param, "%s%s", prefix, param) != 0) {
-        SAH_TRACEZ_ERROR(ME, "Failed to construct prefixed param: %s%s", prefix, param);
-        goto exit;
-    }
-
-    value = amxd_object_get_value(uint32_t, object, amxc_string_get(&prefix_param, 0), &status);
-    if(status != amxd_status_ok) {
-        SAH_TRACEZ_ERROR(ME, "Failed to read prefixed param: %s%s", prefix, param);
-    }
-
-exit:
-    amxc_string_clean(&prefix_param);
-    return value;
-}
-
 static void polling_timer_callback(UNUSED amxp_timer_t* timer, UNUSED void* priv) {
     amxd_object_t* obj = amxd_dm_findf(thread_get_dm(), "Thread");
-    uint32_t itv = get_prefixed_uint32_param(obj, "PollingInterval");
+    uint32_t itv = get_prefixed_value(uint32_t, obj, "PollingInterval");
     amxd_object_t* node = amxd_object_findf(obj, "Node.br1");
     bool connected = amxd_object_get_value(bool, node, "Connected", NULL);
     if(connected) {
@@ -170,7 +147,7 @@ void init_thread_service(void) {
         SAH_TRACE_ERROR("Cannot init netlink connection");
     }
     // if first start, read env vars to dataset if exists
-    if(get_prefixed_bool_param(amxd_dm_findf(thread_get_dm(), THREAD_DM), "FirstStart")) {
+    if(get_prefixed_value(bool, amxd_dm_findf(thread_get_dm(), THREAD_DM), "FirstStart")) {
         // delay 3s to get otbr to init before sending it a request.
         amxp_timer_t* fs_timer = NULL;
         amxp_timer_new(&fs_timer, handle_first_start, NULL);

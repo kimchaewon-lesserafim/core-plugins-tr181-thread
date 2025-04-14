@@ -146,24 +146,24 @@ static void start_otbr_agent(bool force) {
         }
         amxp_slot_connect(amxp_subproc_get_sigmngr(otbr.proc), "stop", NULL, slot_proc_stop, NULL);
 
-        lan_itf = get_prefixed_cstring_param(threadobj, "LanInterface");
+        lan_itf = get_prefixed_value(cstring_t, threadobj, "LanInterface");
         if(!lan_itf || !*lan_itf) {
             SAH_TRACE_ERROR("Empty lan interface");
             goto error;
         }
-        tty_dev = get_prefixed_cstring_param(threadobj, "TTYDevice");
+        tty_dev = get_prefixed_value(cstring_t, threadobj, "TTYDevice");
         if(!tty_dev) {
             SAH_TRACE_ERROR("Empty tty device");
             goto error;
         }
-        bool usecpc = get_prefixed_bool_param(threadobj, "UseCPC");
+        bool usecpc = get_prefixed_value(bool, threadobj, "UseCPC");
 
         amxc_string_appendf(&otbrcmd, "/usr/sbin/otbr-agent -v -I %s -B %s \"spinel+%s%s",
                             RADIO_NAME,
                             lan_itf,
                             (usecpc ? "cpc://cpcd_0?iid=2&iid-list=0" : "hdlc+uart://"),
                             (usecpc ? "" : tty_dev));
-        if(get_prefixed_bool_param(threadobj, "EnableHardwareFlowControl")) {
+        if(get_prefixed_value(bool, threadobj, "EnableHardwareFlowControl")) {
             amxc_string_appendf(&otbrcmd, "?uart-flow-control");
         }
         amxc_string_appendf(&otbrcmd, "\" trel://%s", lan_itf);
@@ -313,7 +313,7 @@ void _setup_firewall(UNUSED const char* const sig_name,
     amxc_string_t ipcmd2;
     char* onlink_ipv6_prefix = otbr_getOnLinkIpv6Prefix();
     amxd_object_t* threadobj = amxd_dm_findf(thread_get_dm(), "%s", THREAD_DM);
-    char* lan_itf = get_prefixed_cstring_param(threadobj, "LanInterface");
+    char* lan_itf = get_prefixed_value(cstring_t, threadobj, "LanInterface");
 
     SAH_TRACE_INFO("Setting up ipv6 routes and rules");
 
@@ -353,14 +353,14 @@ void otbr_disable(void) {
 }
 
 void init_otbr(void) {
-    if(get_prefixed_bool_param(amxd_dm_findf(thread_get_dm(), THREAD_DM), "ManageOTBR")) {
+    if(get_prefixed_value(bool, amxd_dm_findf(thread_get_dm(), THREAD_DM), "ManageOTBR")) {
         start_otbr_agent(false);
         amxp_timer_new(&restart_otbr_timer, restart_otbr_timer_callback, NULL);
     }
 }
 
 void clean_otbr(void) {
-    if(get_prefixed_bool_param(amxd_dm_findf(thread_get_dm(), THREAD_DM), "ManageOTBR")) {
+    if(get_prefixed_value(bool, amxd_dm_findf(thread_get_dm(), THREAD_DM), "ManageOTBR")) {
         amxp_timer_delete(&restart_otbr_timer);
         stop_otbr_agent();
     }

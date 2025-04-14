@@ -120,44 +120,32 @@ amxd_status_t set_dm_param_bool(const char* path, const char* name, bool value) 
     return s;
 }
 
+#define DEFINE_GET_PREFIXED_FUNC(type) \
+    type get_prefixed_ ## type(amxd_object_t * object, const char* param) { \
+        type value = (type) 0; \
+        amxd_status_t status; \
+        const char* prefix = get_vendor_prefix(); \
+\
+        amxc_string_t prefix_param; \
+        amxc_string_init(&prefix_param, 0); \
+        when_failed_trace(amxc_string_setf(&prefix_param, "%s%s", prefix, param), exit, ERROR, "Failed to construct prefixed param: %s%s", prefix, param); \
+\
+        value = amxd_object_get_ ## type(object, amxc_string_get(&prefix_param, 0), &status); \
+        if(status != amxd_status_ok) { \
+            SAH_TRACEZ_ERROR(ME, "Failed to read prefixed param: %s%s", prefix, param); \
+        } \
+\
+exit: \
+        amxc_string_clean(&prefix_param); \
+        return value; \
+    } \
 
-char* get_prefixed_cstring_param(amxd_object_t* object, const char* param) {
-    char* value = NULL;
-    amxd_status_t status;
-    const char* prefix = get_vendor_prefix();
 
-    amxc_string_t prefix_param;
-    amxc_string_init(&prefix_param, 0);
-    when_failed_trace(amxc_string_setf(&prefix_param, "%s%s", prefix, param), exit, ERROR, "Failed to construct prefixed param: %s%s", prefix, param);
+// Generate helpers functions for reading types: cstring_t, bool, uint32_t
+DEFINE_GET_PREFIXED_FUNC(cstring_t)
+DEFINE_GET_PREFIXED_FUNC(bool)
+DEFINE_GET_PREFIXED_FUNC(uint32_t)
 
-    value = amxd_object_get_value(cstring_t, object, amxc_string_get(&prefix_param, 0), &status);
-    if(status != amxd_status_ok) {
-        SAH_TRACEZ_ERROR(ME, "Failed to read prefixed param: %s%s", prefix, param);
-    }
-
-exit:
-    amxc_string_clean(&prefix_param);
-    return value;
-}
-
-bool get_prefixed_bool_param(amxd_object_t* object, const char* param) {
-    bool value = false;
-    amxd_status_t status;
-    const char* prefix = get_vendor_prefix();
-
-    amxc_string_t prefix_param;
-    amxc_string_init(&prefix_param, 0);
-    when_failed_trace(amxc_string_setf(&prefix_param, "%s%s", prefix, param), exit, ERROR, "Failed to construct prefixed param: %s%s", prefix, param);
-
-    value = amxd_object_get_value(bool, object, amxc_string_get(&prefix_param, 0), &status);
-    if(status != amxd_status_ok) {
-        SAH_TRACEZ_ERROR(ME, "Failed to read prefixed param: %s%s", prefix, param);
-    }
-
-exit:
-    amxc_string_clean(&prefix_param);
-    return value;
-}
 
 void set_prefixed_bool_param(const char* path, const char* param, bool value) {
     const char* prefix = get_vendor_prefix();
