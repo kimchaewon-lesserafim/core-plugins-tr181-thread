@@ -10,6 +10,7 @@
         %persistent %protected bool '${global_vendor_prefix_}EnableHardwareFlowControl' = false;
         %persistent %protected bool '${global_vendor_prefix_}UseCPC' = true;
         %persistent %protected bool '${global_vendor_prefix_}FirstStart' = true;
+        %persistent %protected string '${global_vendor_prefix_}InitialDataSet' = "$(THREAD_DATASET)";
         %persistent uint32 '${global_vendor_prefix_}PollingInterval' {
             default 60;
             on action write call polling_set_interval;

@@ -88,8 +88,6 @@
 
 #define ROUTINGROUTER_PATH "Device.Routing.Router."
 
-#define FIRSTSTARTENV "/etc/environment"
-
 #define UNUSED __attribute__((unused))
 
 typedef struct _thread_app {

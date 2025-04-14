@@ -55,7 +55,6 @@
 #include <stdlib.h>
 #include <sys/socket.h>
 #include <strings.h>
-#include <sys/stat.h>
 
 #include <debug/sahtrace.h>
 #include <debug/sahtrace_macros.h>
@@ -118,16 +117,15 @@ amxd_status_t _polling_set_interval(amxd_object_t* object,
 }
 
 static void handle_first_start(amxp_timer_t* timer, UNUSED void* priv) {
-    struct stat st = {0};
+    amxd_object_t* threadobj = amxd_dm_findf(thread_get_dm(), "%s", THREAD_DM);
+    const char* thread_dataset = get_prefixed_value(cstring_t, threadobj, "InitialDataSet");
     set_prefixed_bool_param(THREAD_DM, "FirstStart", false);
 
-    if(stat(FIRSTSTARTENV, &st) == 0) {
-        const char* thread_dataset = getenv("THREAD_DATASET");
-        SAH_TRACE_INFO("First start: loading environment thread data");
-        when_null_trace(thread_dataset, exit, WARNING, "No preconfigured dataset found");
-        when_failed_trace(system("ot-ctl dataset init new"), exit, ERROR, "Could not init random dataset");
-        send_dataset_put_json_request(thread_dataset);
-    }
+    when_str_empty_trace(thread_dataset, exit, WARNING, "No initial dataset found in environment variable");
+    SAH_TRACE_INFO("First start: loading initial thread data set");
+    when_failed_trace(system("ot-ctl dataset init new"), exit, ERROR, "Could not init random dataset");
+    send_dataset_put_json_request(thread_dataset);
+
 exit:
     amxp_timer_delete(&timer);
     return;
@@ -146,7 +144,7 @@ void init_thread_service(void) {
     if(init_netlink_connection() < 0) {
         SAH_TRACE_ERROR("Cannot init netlink connection");
     }
-    // if first start, read env vars to dataset if exists
+    // if first start, read env var dataset if it exists
     if(get_prefixed_value(bool, amxd_dm_findf(thread_get_dm(), THREAD_DM), "FirstStart")) {
         // delay 3s to get otbr to init before sending it a request.
         amxp_timer_t* fs_timer = NULL;
