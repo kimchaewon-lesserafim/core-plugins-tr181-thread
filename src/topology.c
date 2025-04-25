@@ -75,6 +75,11 @@
 
 #define ME "thread"
 
+#define NODE_KEY_SIZE 18  // 16 + underscore + null terminator
+#define RLOC16_CHILD_ID_BITSIZE 9
+#define RLOC16_RESERVED_BITSIZE 1
+#define RLOC16_ROUTER_ID_BITMASK 0xfc00
+
 static void add_neighbor_instance(amxd_object_t* srcnode, amxd_object_t* destnode) {
     char* path = NULL;
     amxd_object_t* neighbortempl = amxd_object_findf(srcnode, "Neighbor");
@@ -103,7 +108,7 @@ exit:
 static void add_linkmap_entry(amxc_var_t* linkmap, amxd_object_t* node1, amxd_object_t* node2) {
     char* key1 = NULL;
     char* key2 = NULL;
-    char keycomb1[40] = {0};
+    char keycomb1[NODE_KEY_SIZE * 2] = {0};
     bool c = false;
 
     key1 = amxd_object_get_value(cstring_t, node1, "ExtendedMAC", NULL);
@@ -127,7 +132,7 @@ static void handle_topology_children(amxd_object_t* parentnode, const amxc_var_t
     amxc_llist_for_each(it, amxc_var_constcast(amxc_llist_t, children)) {
         const amxc_var_t* child = amxc_var_from_llist_it(it);
         uint16_t childid = (uint16_t) amxc_var_constcast(int64_t, GET_ARG(child, "ChildId"));
-        uint32_t child_rloc = (parent_rloc & 0xfc00) + childid;
+        uint32_t child_rloc = (parent_rloc & RLOC16_ROUTER_ID_BITMASK) + childid;
 
         amxd_object_t* childnode = amxd_dm_findf(thread_get_dm(), "Thread.MLE.mle1.AssociatedNode.[Rloc16==%d]", child_rloc);
         if(childnode) {
@@ -154,7 +159,12 @@ static void handle_topology_routerlinks(const amxc_var_t* dev, amxc_var_t* linkm
     amxc_llist_for_each(it, amxc_var_constcast(amxc_llist_t, routedata)) {
         const amxc_var_t* route = amxc_var_from_llist_it(it);
         uint16_t routeid = (uint16_t) amxc_var_constcast(int64_t, GET_ARG(route, "RouteId"));
-        uint16_t rloc_from_routeid = routeid << 10;
+        // In OTBR "route id" is used interchangeably with "router id" as used in the Thread spec
+        // To get the router's RLOC16 from the "router id", the router id can be shifted left 10 bits
+        // The child id for a router device is always zero
+        //  RLOC16:  |0 1 2 3 4 5|6|7 8 9 0 1 2 3 4 5 6|
+        //           | router id |R|      child id     |
+        uint16_t rloc_from_routeid = routeid << (RLOC16_CHILD_ID_BITSIZE + RLOC16_RESERVED_BITSIZE);
 
         if(rloc < rloc_from_routeid) {
             // To avoid adding the same link twice, only create the link from the smaller rloc to the larger rloc.
@@ -193,12 +203,13 @@ static void dm_checkLinks(amxd_object_t* node, amxc_var_t* linkmap) {
     char* srckey = amxd_object_get_value(cstring_t, node, "ExtendedMAC", NULL);
     when_null_trace(srckey, exit, ERROR, "Invalid ExtAddress on [%s]", amxd_object_get_name(node, AMXD_OBJECT_NAMED));
 
-    neighbortempl = amxd_object_findf(node, "NeighborList");
+    neighbortempl = amxd_object_findf(node, "Neighbor");
     amxd_object_for_each(instance, it, neighbortempl) {
         amxd_object_t* linkobj = amxc_container_of(it, amxd_object_t, it);
-        char* destkey = amxd_object_get_value(cstring_t, linkobj, "ExtendedMAC", NULL);
-        char keycomb1[40] = {0};
-        when_null_trace(destkey, exit, ERROR, "Invalid ExtAddress on [%s]", amxd_object_get_name(linkobj, AMXD_OBJECT_NAMED));
+        char keycomb1[NODE_KEY_SIZE * 2] = {0};
+        char* destref = amxd_object_get_value(cstring_t, linkobj, "NodeReference", NULL);
+        when_null_trace(destref, exit, ERROR, "Invalid ExtAddress on [%s]", amxd_object_get_name(linkobj, AMXD_OBJECT_NAMED));
+        const char* destkey = strrchr(destref, '.') + 2;
         bool c = (strcmp(srckey, destkey) < 0);
         snprintf(keycomb1, sizeof(keycomb1), "%s_%s", (c ? srckey : destkey), (c ? destkey : srckey));
         if(!GET_BOOL(linkmap, keycomb1)) {
@@ -212,10 +223,12 @@ static void dm_checkLinks(amxd_object_t* node, amxc_var_t* linkmap) {
             amxd_trans_clean(&trans);
             if(s != amxd_status_ok) {
                 SAH_TRACE_WARNING("Cannot remove inactive link [%s] [%d]", keycomb1, s);
+            } else {
+                SAH_TRACE_INFO("Removing inactive link [%s] from [%s] [%d]", keycomb1, srckey, s);
             }
         }
 
-        free(destkey);
+        free(destref);
     }
 
 exit:

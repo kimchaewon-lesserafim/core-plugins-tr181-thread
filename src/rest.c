@@ -205,28 +205,20 @@ static void handle_dataset_tlvs_response(void* userdata) {
     when_null_trace(du, clean1, ERROR, "du is NULL");
     when_null_trace(data->memory, clean1, ERROR, "No data received");
     ret = amxc_var_set(cstring_t, &var, data->memory);
-    when_failed_trace(ret, clean1, ERROR, "Could not parse retrieved data [%d]: %s", ret, data->memory);
+    when_failed_trace(ret, clean1, ERROR, "Could not read retrieved data [%d]: %s", ret, data->memory);
 
     if(du->deferred) {
-        amxc_var_t retvar;
-        amxc_var_init(&retvar);
-        amxc_var_set_type(&retvar, AMXC_VAR_ID_CSTRING);
-        int rv = amxc_var_set(cstring_t, &retvar, amxc_var_constcast(cstring_t, &var));
-        amxd_status_t s = amxd_function_deferred_done(du->deferid, amxd_status_ok, NULL, &retvar);
-        amxc_var_clean(&retvar);
-        SAH_TRACE_INFO("Handling deferred function [%d][%" PRIu64 "][%d]", rv, du->deferid, s);
+        amxd_status_t s = amxd_function_deferred_done(du->deferid, amxd_status_ok, NULL, &var);
+        SAH_TRACE_INFO("Handling deferred function [%" PRIu64 "][%d]", du->deferid, s);
     }
 
 clean1:
     free(data->memory);
-    data->memory = NULL;
-    free(du);
-    df->du = NULL;
 clean2:
     free(df);
     amxc_var_clean(&var);
+    free(du);
     free(data);
-    data = NULL;
 }
 
 amxd_status_t send_dataset_tlvs_request(deferred_userdata_t* du, bool active) {

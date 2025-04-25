@@ -95,18 +95,8 @@ static void httpreq_cb_add(CURL* handle, httpreq_cb_fn_t func, void* userdata, s
     map->fn = func;
     map->userdata = userdata;
     map->headers = headers;
-
-    if(!httpreq_cb_map) {
-        httpreq_cb_map = map;
-        return;
-    }
-    while(root) {
-        if(!root->next) {
-            root->next = map;
-            return;
-        }
-        root = root->next;
-    }
+    map->next = root;
+    httpreq_cb_map = map;
 }
 
 static void httpreq_cb_destroy(httpreq_cb_t* map) {

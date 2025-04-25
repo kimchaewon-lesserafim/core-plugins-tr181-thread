@@ -71,7 +71,7 @@
 
 /**
  *  These sources are based on
- *  https://gitlab.com/soft.at.home/sahoss/gitlab.com/prpl-foundation/components/core/modules/mod-dmstats/-/blob/sah-next/examples/stats_test.odl?ref_type=heads
+ *  https://gitlab.com/prpl-foundation/components/core/modules/mod-dmstats/-/blob/dd0c3db64d78e3811c6fd65e49c09acfa3ec3377/src/stats-object_dm.c
  *
  *  The difference is that this implementation uses netlink to retrieve the stats, whereas NetDev is used in the linked module.
  *  We cannot use that module (NetDev) here because it's not accessible from within a container.

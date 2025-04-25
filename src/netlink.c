@@ -74,7 +74,7 @@
 #include "netlink.h"
 
 #define ME "thread"
-#define NL_MSG_BUFFER_SIZE 4096
+#define NL_MSG_BUFFER_SIZE 8192
 // why is this not found in net/if.h?
 #define    IFF_UP 0x1
 
@@ -112,7 +112,7 @@ static void handle_interface_status(struct ifinfomsg* ifi) {
 }
 
 static void build_stats_map(amxc_var_t* statsmap, struct rtnl_link_stats* stats) {
-    if(!statsmap) {
+    if(!stats || !statsmap) {
         return;
     }
     amxc_var_add_key(uint64_t, statsmap, "BytesSent", stats->tx_bytes);
@@ -128,7 +128,7 @@ static void build_stats_map(amxc_var_t* statsmap, struct rtnl_link_stats* stats)
 static void rtnl_get_link_stats(struct nlmsghdr* h, amxc_var_t* statsmap) {
     struct ifinfomsg* iface;
     struct rtattr* attribute;
-    struct rtnl_link_stats* stats;
+    struct rtnl_link_stats* stats = NULL;
     int len;
     bool found = false;
 
@@ -141,12 +141,14 @@ static void rtnl_get_link_stats(struct nlmsghdr* h, amxc_var_t* statsmap) {
             if(!strcmp(RTA_DATA(attribute), RADIO_NAME)) {
                 found = true;
             }
-        } else if((attribute->rta_type == IFLA_STATS) && found) {
+        } else if((attribute->rta_type == IFLA_STATS)) {
             stats = (struct rtnl_link_stats*) RTA_DATA(attribute);
-            build_stats_map(statsmap, stats);
-            if(!statsmap) {
-                handle_interface_status(iface);
-            }
+        }
+    }
+    if(found) {
+        build_stats_map(statsmap, stats);
+        if(!statsmap) {
+            handle_interface_status(iface);
         }
     }
 }
@@ -219,7 +221,7 @@ void retrieve_netlink_stats(amxc_var_t* statsmap) {
         rtnl_reply.msg_iovlen = 1;
         rtnl_reply.msg_name = &kernel;
         rtnl_reply.msg_namelen = sizeof(kernel);
-        if((len = recvmsg(netlink_fd, &rtnl_reply, 0)) != 0) {
+        if((len = recvmsg(netlink_fd, &rtnl_reply, 0))) {
             for(msg_ptr = (struct nlmsghdr*) reply; NLMSG_OK(msg_ptr, len); msg_ptr = NLMSG_NEXT(msg_ptr, len)) {
                 if(msg_ptr->nlmsg_type == NLMSG_DONE) {
                     msg_done = 1;
