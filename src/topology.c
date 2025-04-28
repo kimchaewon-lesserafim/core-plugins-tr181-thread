@@ -239,7 +239,7 @@ exit:
 static amxd_object_t* dev_getOrCreateNode(const char* extaddress) {
     amxd_trans_t trans;
     amxd_status_t s;
-    char key[20] = {0};
+    char key[NODE_KEY_SIZE] = {0};
     snprintf(key, sizeof(key), "_%s", extaddress);
     amxd_object_t* nodes = amxd_dm_findf(thread_get_dm(), "Thread.MLE.mle1.AssociatedNode.");
     amxd_object_t* node = amxd_object_findf(nodes, "%s", key);
