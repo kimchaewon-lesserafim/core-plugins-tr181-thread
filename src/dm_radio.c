@@ -63,6 +63,16 @@
 
 #define ME "thread"
 
+#define LINE_BUFFER_SIZE 1024
+
+#define MAC_SIZE 16             // hex string length is 16 bytes for a 64bit extended MAC address
+#define MAC_STRLEN MAC_SIZE + 1 // add newline
+#define ID_SIZE 4               // hex string length is 4 bytes for a 16bit short MAC address
+#define ID_STRLEN ID_SIZE + 1   // add newline
+
+#define STR_HELPER(x) #x
+#define STR(x) STR_HELPER(x)
+
 typedef struct _radio_info {
     time_t last_changed_timestamp;
 } radio_info_t;
@@ -81,7 +91,6 @@ static void radio_init_priv(amxd_object_t* radio_obj) {
     radio_obj->priv = radio_info;
     update_radio_timestamp(radio_obj);
 }
-
 void _radio_added(UNUSED const char* const sig_name,
                   const amxc_var_t* const data,
                   UNUSED void* const priv) {
@@ -135,20 +144,20 @@ void update_radio_timestamp(amxd_object_t* radio_obj) {
 
 static amxd_status_t scan_cli(amxc_var_t* result) {
     FILE* fp;
-    char line[1024] = {0};
+    char line[LINE_BUFFER_SIZE] = {0};
     amxd_status_t status = amxd_status_unknown_error;
 
     fp = popen("ot-ctl scan", "r");
     when_null_trace(fp, exit, ERROR, "Could not start scan");
 
     while(fgets(line, sizeof(line), fp)) {
-        char id[10];
-        char mac[17];
+        char id[ID_STRLEN];
+        char mac[MAC_STRLEN];
         int channel = 0;
         int rssi = 0;
         int lqi = 0;
 
-        int ret = sscanf(line, "| %s | %s | %d | %d | %d |", id, mac, &channel, &rssi, &lqi);
+        int ret = sscanf(line, "| %" STR(ID_SIZE) "s | %" STR(MAC_SIZE) "s | %d | %d | %d |", id, mac, &channel, &rssi, &lqi);
         if(ret == 5) {
             amxc_var_t* entry = amxc_var_add(amxc_htable_t, result, NULL);
             amxc_var_add_key(cstring_t, entry, "PanID", id);
@@ -166,7 +175,7 @@ exit:
 
 static amxd_status_t energyscan_cli(amxc_var_t* result) {
     FILE* fp;
-    char line[1024] = {0};
+    char line[LINE_BUFFER_SIZE] = {0};
     amxd_status_t status = amxd_status_unknown_error;
 
     fp = popen("ot-ctl scan energy", "r");

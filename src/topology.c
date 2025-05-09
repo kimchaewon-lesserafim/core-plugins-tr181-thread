@@ -384,7 +384,7 @@ static void dev_setRoutes(amxc_var_t* dev, amxd_object_t* node) {
         amxd_trans_init(&trans);
         amxd_trans_set_attr(&trans, amxd_tattr_change_ro, true);
         amxd_trans_select_object(&trans, routeobj);
-        amxd_trans_set_value(uint16_t, &trans, "RouteID", routeid);
+        amxd_trans_set_value(uint16_t, &trans, "ID", routeid);
         amxd_trans_set_value(uint16_t, &trans, "PathCost", (uint16_t) amxc_var_constcast(int64_t, GET_ARG(route, "RouteCost")));
         amxd_trans_set_value(uint16_t, &trans, "LQOut", (uint16_t) amxc_var_constcast(int64_t, GET_ARG(route, "LinkQualityOut")));
         amxd_trans_set_value(uint16_t, &trans, "LQIn", (uint16_t) amxc_var_constcast(int64_t, GET_ARG(route, "LinkQualityIn")));
