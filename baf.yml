@@ -27,7 +27,7 @@ makefiles:
     - directory: "test"
   test:
     - directory: "test"
-      target: "all"
+      target: "run"
     - directory: "test"
       target: "coverage"
 

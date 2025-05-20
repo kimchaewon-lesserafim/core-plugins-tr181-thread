@@ -61,7 +61,7 @@ doc:
 	amxo-xml-to -x confluence -o output-dir=output/confluence -o title="$(COMPONENT)" -o version=$(VERSION) -o sub-title="Datamodel reference" output/xml/*.xml
 
 test:
-	$(MAKE) -C test all
+	$(MAKE) -C test run
 	$(MAKE) -C test coverage
 
 .PHONY: all clean changelog install package doc test

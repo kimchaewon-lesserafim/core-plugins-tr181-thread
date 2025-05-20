@@ -1,0 +1,113 @@
+
+%define {
+
+
+    %persistent object Thread {
+        %persistent bool '${global_vendor_prefix_}ManageOTBR' = true;
+        %persistent string '${global_vendor_prefix_}LanInterface' = "Device.Logical.Interface.[Name == \"lan\"]";
+        %persistent string '${global_vendor_prefix_}TTYDevice' = "";
+        %persistent bool '${global_vendor_prefix_}EnableHardwareFlowControl' = false;
+        %persistent bool '${global_vendor_prefix_}UseCPC' = true;
+        %persistent uint32 '${global_vendor_prefix_}PollingInterval' {
+            default 60;
+        }
+
+        %persistent object BorderRouter [] {
+            counted with BorderRouterNumberOfEntries;
+            %persistent bool Enable = true;
+            %read-only string Status = "Stopped";
+            %unique %key string Alias;
+            %persistent %read-only string BorderAgentID;
+            %persistent %read-only string MLEReference;
+            %persistent %read-only string RoutingRef;
+        }
+        %persistent object Radio [] {
+            counted with RadioNumberOfEntries;
+            %persistent bool Enable = true;
+            %read-only string Status = "Down";
+            %unique %key string Alias;
+            %persistent %read-only string Name;
+            %read-only %volatile uint32 LastChange;
+            %persistent %read-only string LowerLayers;
+            %persistent %read-only uint32 MaxBitRate;
+            %persistent %read-only bool Upstream;
+            %persistent %read-only string TransmitPowerSupported;
+            %persistent %read-only int32 TransmitPower;
+            %persistent %read-only string HardwareVersion;
+            %persistent %read-only string FirmwareVersion;
+            object Stats {
+            }
+        }
+        %persistent object MLE [] {
+            counted with MLENumberOfEntries;
+            %persistent bool Enable = false;
+            %unique %key string Alias;
+            %read-only string Status = "Down";
+            %persistent %read-only string Name;
+            %persistent %read-only uint32 LastChange;
+            %persistent %read-only string LowerLayers;
+            %persistent %read-only string SupportedStandards = "1.0,1.1,1.2,1.3";
+            %persistent %read-only string OperatingStandards = "1.3";
+            %persistent object LeaderData {
+                %persistent %read-only uint16 DataVersion;
+                %persistent %read-only uint16 LeaderRouterID;
+                %persistent %read-only uint32 PartitionID;
+                %persistent %read-only uint16 StableDataVersion;
+                %persistent %read-only uint16 Weighting;
+            }
+            %persistent object Dataset [] {
+                counted with DatasetNumberOfEntries;
+                %persistent %read-only string Status;
+                %unique %key string Alias;
+                %persistent %read-only datetime TimeStamp;
+                %persistent %read-only uint32 DelayTimer;
+                %persistent %read-only uint16 Channel;
+                %persistent %read-only string NetworkName;
+                %persistent %read-only uint16 PanID;
+                %persistent %read-only string ExtendedPanID;
+                %persistent %read-only string MeshLocalPrefix;
+                %persistent %read-only uint32 ChannelMask;
+                %persistent %read-only string PSKc;
+                %persistent %read-only string NetworkKey;
+                %persistent object SecurityPolicy {
+                    %persistent %read-only uint16 RotationTime;
+                    %persistent %read-only string Flags;
+                }
+            }
+            %persistent object AssociatedNode [] {
+                %unique %key string Alias;
+                %persistent %read-only datetime LastContactTime;
+                %persistent %read-only string ExtendedMAC;
+                %persistent %read-only uint16 Rloc16;
+                %persistent %read-only string RoutingRole;
+                %persistent %read-only string Mode;
+                %persistent object Route [] {
+                    %persistent %read-only uint16 ID;
+                    %persistent %read-only uint16 PathCost;
+                    %persistent %read-only uint16 LQIn;
+                    %persistent %read-only uint16 LQOut;
+                }
+
+                %persistent object IPv6Address [] {
+                    %unique %key string Alias;
+                    %persistent %read-only string Type;
+                    %persistent %read-only string IPAddress;
+                }
+
+                %persistent object Neighbor [] {
+                    %persistent %read-only string NodeReference;
+                }
+            }
+            object Stats {
+            }
+        }
+
+        %persistent object Node [] {
+            %unique %key string Alias;
+            %persistent %read-only string ExtendedMAC;
+            %read-only bool Connected;
+            %persistent %read-only string MLEReference;
+        }
+    }
+}
+
