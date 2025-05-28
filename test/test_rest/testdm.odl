@@ -4,7 +4,7 @@
 
     %persistent object Thread {
         %persistent bool '${global_vendor_prefix_}ManageOTBR' = true;
-        %persistent string '${global_vendor_prefix_}LanInterface' = "br-lan";
+        %persistent string '${global_vendor_prefix_}LanInterface' = "Device.Logical.Interface.[Name == \"lan\"]";
         %persistent string '${global_vendor_prefix_}TTYDevice' = "";
         %persistent bool '${global_vendor_prefix_}EnableHardwareFlowControl' = false;
         %persistent bool '${global_vendor_prefix_}UseCPC' = true;

@@ -13,16 +13,19 @@
 
         /**
         * The name of the LAN interface to be supplied to the OTBR process
+        * The format of this parameter is: a path (query) pointing to the LAN instance of Device.Logical.Interface.
         */
-        %persistent string '${global_vendor_prefix_}LanInterface' = "br-lan";
+        %persistent string '${global_vendor_prefix_}LanInterface' = "Device.Logical.Interface.[Name == \"lan\"]";
 
         /**
         * The name of the TTY device to be supplied to the OTBR process
+        * This parameter will only be used in case UseCPC is false.
         */
         %persistent string '${global_vendor_prefix_}TTYDevice' = "";
 
         /**
         * Enable hardware flow control on the TTY device
+        * This parameter will only be used in case UseCPC is false.
         */
         %persistent bool '${global_vendor_prefix_}EnableHardwareFlowControl' = false;
 

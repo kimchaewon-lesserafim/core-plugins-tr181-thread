@@ -76,6 +76,7 @@
 #include "otbr.h"
 
 #define TERMINATE_TIMEOUT_MS 100
+#define SYNC_PROCESS_TIMEOUT_MS 4000
 #define PROCESS_STILL_RUNNING 1
 #define RESTART_INTERVAL 3
 
@@ -91,7 +92,18 @@ static otbr_proc_t otbr = {
     .running = false,
 };
 
+typedef struct {
+    char* prefix;
+    char* itf;
+} firewall_route_t;
+
+static firewall_route_t fw_route = {
+    .prefix = NULL,
+    .itf = NULL,
+};
+
 static amxp_timer_t* restart_otbr_timer = NULL;
+static char* cached_lan_interface_name = NULL;
 
 static void stop_restart_otbr_timer(void) {
     amxp_timer_stop(restart_otbr_timer);
@@ -111,6 +123,30 @@ static void set_otbr_status(const char* status) {
     }
 }
 
+static void print_trace_char_array(const char* command[], int err) {
+    amxc_string_t str;
+    amxc_string_init(&str, 0);
+
+    for(int i = 0; command[i] != NULL; i++) {
+        amxc_string_appendf(&str, "%s ", command[i]);
+    }
+    SAH_TRACE_INFO("exec: [%s] [%s]", amxc_string_get(&str, 0), err == 0 ? "OK" : "FAIL");
+    amxc_string_clean(&str);
+}
+
+int exec_command(const char* command[]) {
+    int err = 0;
+    amxp_subproc_t* subproc = NULL;
+
+    amxp_subproc_new(&subproc);
+    err = amxp_subproc_vstart_wait(subproc, SYNC_PROCESS_TIMEOUT_MS, (char**) command);
+    amxp_subproc_delete(&subproc);
+
+    print_trace_char_array(command, err);
+
+    return err;
+}
+
 static void slot_proc_stop(const char* const sig_name,
                            const amxc_var_t* const data,
                            UNUSED void* priv) {
@@ -124,6 +160,66 @@ static void slot_proc_stop(const char* const sig_name,
     start_restart_otbr_timer();
 }
 
+static char* get_bus_dm_param(const char* path, const char* param) {
+    amxc_var_t getlist;
+    amxc_var_init(&getlist);
+    const char* retparam = NULL;
+    char* ret = NULL;
+    amxb_bus_ctx_t* bus = amxb_be_who_has(path);
+    amxc_string_t pathparam;
+    amxc_string_init(&pathparam, 0);
+    amxc_string_setf(&pathparam, "%s%s", path, param);
+
+    amxd_status_t s = amxb_get(bus, amxc_string_get(&pathparam, 0), 0, &getlist, 5);
+    if(s != amxd_status_ok) {
+        SAH_TRACE_ERROR("amxb_get error [%d]", s);
+    }
+
+    // "getlist" is a map in a map in a list,
+    // so retrieve the first element of the list, then the first element of the first map,
+    // and then the named parameter in the inner map.
+    amxc_string_setf(&pathparam, "0.0.%s", param);
+    retparam = GETP_CHAR(&getlist, amxc_string_get(&pathparam, 0));
+    if(retparam) {
+        ret = strdup(retparam);
+    }
+
+    amxc_var_clean(&getlist);
+    amxc_string_clean(&pathparam);
+    SAH_TRACE_INFO("Retrieving [%s] from [%s] bus [%p]", ret, path, bus);
+    return ret;
+}
+
+static char* get_lan_interface(void) {
+    amxd_object_t* threadobj = NULL;
+    char* lan_itf_path = NULL;
+    char* ll_path = NULL;
+    char* lan_itf = NULL;
+
+    if(cached_lan_interface_name) {
+        // Even though this is a slight performance improvement,
+        // caching the lan interface is a workaround for an obuspa + libamxb bug
+        // where USP retrieval fails after a few USP GET requests
+        return cached_lan_interface_name;
+    }
+
+    threadobj = amxd_dm_findf(thread_get_dm(), "%s", THREAD_DM);
+    lan_itf_path = get_prefixed_value(cstring_t, threadobj, "LanInterface");
+
+    ll_path = get_bus_dm_param(lan_itf_path, "LowerLayers");
+    when_null_trace(ll_path, exit, ERROR, "lan interface not found");
+
+    lan_itf = get_bus_dm_param(ll_path, "Name");
+    when_null_trace(lan_itf, exit, ERROR, "lower layer not found");
+
+    cached_lan_interface_name = lan_itf;
+
+exit:
+    free(ll_path);
+    free(lan_itf_path);
+
+    return lan_itf;
+}
 
 static void start_otbr_agent(bool force) {
     char* lan_itf = NULL;
@@ -146,9 +242,11 @@ static void start_otbr_agent(bool force) {
         }
         amxp_slot_connect(amxp_subproc_get_sigmngr(otbr.proc), "stop", NULL, slot_proc_stop, NULL);
 
-        lan_itf = get_prefixed_value(cstring_t, threadobj, "LanInterface");
+        lan_itf = get_lan_interface();
         if(!lan_itf || !*lan_itf) {
             SAH_TRACE_ERROR("Empty lan interface");
+            // this could be due to a temporary USP read error, so retry later
+            start_restart_otbr_timer();
             goto error;
         }
         tty_dev = get_prefixed_value(cstring_t, threadobj, "TTYDevice");
@@ -185,7 +283,6 @@ error:
     set_otbr_status("Error");
     amxp_subproc_delete(&otbr.proc);
 exit:
-    free(lan_itf);
     free(tty_dev);
     amxc_string_clean(&otbrcmd);
 }
@@ -195,7 +292,7 @@ static void stop_otbr_agent(void) {
     if(otbr.proc) {
         if(amxp_subproc_is_running(otbr.proc)) {
             // subproc_kill won't kill child of 'sh', so need to kill manually
-            if(system("killall otbr-agent")) {
+            if(exec_command((const char* []) {"killall", "otbr-agent", NULL})) {
                 SAH_TRACE_INFO("Error killing");
             }
             amxp_subproc_kill(otbr.proc, SIGTERM);
@@ -306,14 +403,33 @@ exit:
     amxc_var_clean(&routerlist);
 }
 
+static void clean_fw_route(void) {
+    const char** ipcmd = NULL;
+
+    if((fw_route.prefix == NULL) && (fw_route.itf == NULL)) {
+        return;
+    }
+
+    ipcmd = (const char*[]) {"ip", "r", "del", fw_route.prefix, "dev", fw_route.itf, NULL};
+    when_failed_trace(exec_command(ipcmd), exit, WARNING, "Cannot delete ip route");
+
+    ipcmd = (const char*[]) {"ip6tables", "-t", "raw", "-D", "PREROUTING6_Spoofing", "-s", fw_route.prefix, "-j", "ACCEPT", NULL};
+    when_failed_trace(exec_command(ipcmd), exit, WARNING, "Cannot delete ip6tables rule");
+
+exit:
+    free(fw_route.prefix);
+    fw_route.prefix = NULL;
+    free(fw_route.itf);
+    fw_route.itf = NULL;
+}
+
 void _setup_firewall(UNUSED const char* const sig_name,
                      UNUSED const amxc_var_t* const data,
                      UNUSED void* const priv) {
-    amxc_string_t ipcmd1;
-    amxc_string_t ipcmd2;
+    const char** ipcmd = NULL;
     char* onlink_ipv6_prefix = otbr_getOnLinkIpv6Prefix();
     amxd_object_t* threadobj = amxd_dm_findf(thread_get_dm(), "%s", THREAD_DM);
-    char* lan_itf = get_prefixed_value(cstring_t, threadobj, "LanInterface");
+    char* lan_itf = get_lan_interface();
 
     SAH_TRACE_INFO("Setting up ipv6 routes and rules");
 
@@ -321,25 +437,32 @@ void _setup_firewall(UNUSED const char* const sig_name,
     when_null_trace(lan_itf, exit, ERROR, "Cannot get lan interface");
     when_null_trace(threadobj, exit, ERROR, "Cannot get Thread DM object");
 
-    amxc_string_init(&ipcmd1, 0);
-    amxc_string_init(&ipcmd2, 0);
-    amxc_string_appendf(&ipcmd1, "ip r add %s dev %s", onlink_ipv6_prefix, lan_itf);
-    amxc_string_appendf(&ipcmd2, "ip6tables -t raw -I PREROUTING6_Spoofing 2 -s %s -j ACCEPT", onlink_ipv6_prefix);
-
     handle_routingref();
 
-    SAH_TRACE_INFO("run: %s", amxc_string_get(&ipcmd1, 0));
-    SAH_TRACE_INFO("run: %s", amxc_string_get(&ipcmd2, 0));
-    when_failed_trace(system(amxc_string_get(&ipcmd1, 0)), exit, WARNING, "Cannot add ip route");
-    when_failed_trace(system(amxc_string_get(&ipcmd2, 0)), exit, WARNING, "Cannot PREROUTING ip6table");
-    when_failed_trace(system("ip6tables -I FORWARD6_First -i " RADIO_NAME " -j ACCEPT"), exit, WARNING, "Cannot set input ip6table");
-    when_failed_trace(system("ip6tables -I FORWARD6_First -o " RADIO_NAME " -j ACCEPT"), exit, WARNING, "Cannot set output ip6table");
+    //clean the previous firewall route first, if it exists
+    clean_fw_route();
+
+    ipcmd = (const char*[]) {"ip", "r", "add", onlink_ipv6_prefix, "dev", lan_itf, NULL};
+    when_failed_trace(exec_command(ipcmd), exit, WARNING, "Cannot add ip route");
+    fw_route.prefix = strdup(onlink_ipv6_prefix);
+    fw_route.itf = strdup(lan_itf);
+
+    ipcmd = (const char*[]) {"ip6tables", "-t", "raw", "-I", "PREROUTING6_Spoofing", "2", "-s", onlink_ipv6_prefix, "-j", "ACCEPT", NULL};
+    when_failed_trace(exec_command(ipcmd), exit, WARNING, "Cannot add PREROUTING ip6table");
+
+    ipcmd = (const char*[]) {"ip6tables", "-C", "FORWARD6_First", "-i", RADIO_NAME, "-j", "ACCEPT", NULL};
+    if(exec_command(ipcmd)) {
+        ipcmd = (const char*[]) {"ip6tables", "-I", "FORWARD6_First", "-i", RADIO_NAME, "-j", "ACCEPT", NULL};
+        when_failed_trace(exec_command(ipcmd), exit, WARNING, "Cannot set input ip6table");
+    }
+    ipcmd = (const char*[]) {"ip6tables", "-C", "FORWARD6_First", "-o", RADIO_NAME, "-j", "ACCEPT", NULL};
+    if(exec_command(ipcmd)) {
+        ipcmd = (const char*[]) {"ip6tables", "-I", "FORWARD6_First", "-o", RADIO_NAME, "-j", "ACCEPT", NULL};
+        when_failed_trace(exec_command(ipcmd), exit, WARNING, "Cannot set output ip6table");
+    }
 
 exit:
     free(onlink_ipv6_prefix);
-    free(lan_itf);
-    amxc_string_clean(&ipcmd1);
-    amxc_string_clean(&ipcmd2);
 }
 
 void otbr_enable(void) {
@@ -364,4 +487,9 @@ void clean_otbr(void) {
         amxp_timer_delete(&restart_otbr_timer);
         stop_otbr_agent();
     }
+
+    clean_fw_route();
+
+    free(cached_lan_interface_name);
+    cached_lan_interface_name = NULL;
 }

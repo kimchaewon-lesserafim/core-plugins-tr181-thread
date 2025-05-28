@@ -57,6 +57,8 @@
 void init_otbr(void);
 void clean_otbr(void);
 
+int exec_command(const char* command[]);
+
 void _setup_firewall(const char* const sig_name,
                      const amxc_var_t* const data,
                      void* const priv);

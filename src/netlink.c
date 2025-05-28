@@ -89,7 +89,7 @@ static int netlink_fd = -1;
 
 static void handle_interface_status(struct ifinfomsg* ifi) {
     amxd_trans_t trans;
-    amxd_object_t* radioobj = amxd_dm_findf(thread_get_dm(), "Thread.Radio.%s", RADIO_NAME);
+    amxd_object_t* radioobj = amxd_dm_findf(thread_get_dm(), "%s", RADIO_PATH);
     int ifup = ifi->ifi_flags & IFF_UP;
 
     char* curr_status = amxd_object_get_value(cstring_t, radioobj, "Status", NULL);
@@ -107,6 +107,18 @@ static void handle_interface_status(struct ifinfomsg* ifi) {
         }
         amxd_trans_clean(&trans);
         update_radio_timestamp(radioobj);
+        if(!ifup && curr_ifup) {
+            amxd_object_t* nodeobj = amxd_dm_findf(thread_get_dm(), "%s", NODE_PATH);
+            amxd_trans_init(&trans);
+            amxd_trans_set_attr(&trans, amxd_tattr_change_ro, true);
+            amxd_trans_select_object(&trans, nodeobj);
+            amxd_trans_set_value(bool, &trans, "Connected", false);
+            s = amxd_trans_apply(&trans, thread_get_dm());
+            if(s != amxd_status_ok) {
+                SAH_TRACE_INFO("Transaction error [%d]", s);
+            }
+            amxd_trans_clean(&trans);
+        }
     }
     free(curr_status);
 }
