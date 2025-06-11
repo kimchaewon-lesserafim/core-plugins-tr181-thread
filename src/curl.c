@@ -129,11 +129,11 @@ static httpreq_cb_t* httpreq_cb_find(CURL* handle) {
     return NULL;
 }
 
-static void httpreq_cb_finish(CURL* handle) {
+static void httpreq_cb_finish(CURL* handle, long httpcode) {
     httpreq_cb_t* map = httpreq_cb_find(handle);
     if(map) {
         if(map->fn) {
-            map->fn(map->userdata);
+            map->fn(map->userdata, httpcode);
         }
         if(map->headers) {
             curl_slist_free_all(map->headers);
@@ -160,13 +160,23 @@ error:
     return 0;
 }
 
-void send_http_put_request(const char* url, const char* putdata, void* userdata) {
-    (void) userdata;
+void send_http_put_request(const char* url, const char* putdata, httpreq_cb_fn_t func, struct chunk_t* chunk, void* userdata) {
     CURLcode res;
     CURL* handle = NULL;
 
+    when_null_trace(userdata, exit, WARNING, "Aborting PUT command: no userdata supplied");
     when_null_trace(putdata, exit, WARNING, "Aborting PUT command: no data supplied");
+    when_null_trace(chunk, exit, WARNING, "Aborting PUT command: no chunk memory supplied");
     handle = curl_easy_init();
+
+    if(chunk->memory != NULL) {
+        free(chunk->memory);
+        chunk->memory = NULL;
+    }
+
+    chunk->memory = (char*) malloc(1);
+    memset(chunk->memory, 0, 1);
+    chunk->size = 0;
 
     struct curl_slist* headers = NULL;
     headers = curl_slist_append(headers, "Content-Type: text/plain");
@@ -176,8 +186,10 @@ void send_http_put_request(const char* url, const char* putdata, void* userdata)
     my_curl_easy_setopt(handle, CURLOPT_HTTPHEADER, headers);
     my_curl_easy_setopt(handle, CURLOPT_CUSTOMREQUEST, "PUT");
     my_curl_easy_setopt(handle, CURLOPT_URL, url);
+    my_curl_easy_setopt(handle, CURLOPT_WRITEDATA, (void*) chunk);
+    my_curl_easy_setopt(handle, CURLOPT_WRITEFUNCTION, handle_partial_data);
 
-    httpreq_cb_add(handle, NULL, NULL, headers);
+    httpreq_cb_add(handle, func, userdata, headers);
 
     curl_multi_add_handle(multi, handle);
     SAH_TRACE_INFO("Sending http PUT request [%s]", url);
@@ -186,8 +198,7 @@ exit:
     return;
 }
 
-void send_http_put_json_request(const char* url, const char* putdata, void* userdata) {
-    (void) userdata;
+void send_http_put_json_request(const char* url, const char* putdata, httpreq_cb_fn_t func, void* userdata) {
     CURLcode res;
     CURL* handle = NULL;
 
@@ -199,7 +210,7 @@ void send_http_put_json_request(const char* url, const char* putdata, void* user
     my_curl_easy_setopt(handle, CURLOPT_CUSTOMREQUEST, "PUT");
     my_curl_easy_setopt(handle, CURLOPT_URL, url);
 
-    httpreq_cb_add(handle, NULL, NULL, NULL);
+    httpreq_cb_add(handle, func, userdata, NULL);
 
     curl_multi_add_handle(multi, handle);
     SAH_TRACE_INFO("Sending http PUT request [%s]", url);
@@ -256,13 +267,15 @@ static void socket_handle_message(int fd, UNUSED void* priv) {
         case CURLMSG_DONE: {
             long http_code = 0;
             curl_easy_getinfo(message->easy_handle, CURLINFO_RESPONSE_CODE, &http_code);
-            if(http_code == 200) {
+            if(http_code == HTTP_OK) {
                 SAH_TRACE_INFO("Returned 200 OK");
+            } else if(http_code == HTTP_NO_CONTENT) {
+                SAH_TRACE_INFO("Returned 204 No content");
             } else {
                 SAH_TRACE_ERROR("HTTP request failed (error %ld)", http_code);
             }
             curl_multi_remove_handle(multi, message->easy_handle);
-            httpreq_cb_finish(message->easy_handle);
+            httpreq_cb_finish(message->easy_handle, http_code);
         }
         break;
         default: {

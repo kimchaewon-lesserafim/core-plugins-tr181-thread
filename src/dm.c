@@ -215,14 +215,24 @@ amxd_status_t _MLE_setActiveDataset(UNUSED amxd_object_t* obj,
                                     UNUSED amxd_function_t* func,
                                     amxc_var_t* args,
                                     amxc_var_t* ret) {
+    deferred_userdata_t* du = NULL;
     amxd_status_t status = amxd_status_unknown_error;
-    amxc_var_set_type(ret, AMXC_VAR_ID_CSTRING);
-
+    uint64_t id = 0;
     const char* tlvs = GET_CHAR(args, "tlvs");
 
-    send_dataset_put_request(tlvs, true);
+    amxd_status_t sd = amxd_function_defer(func, &id, ret, NULL, NULL);
+    when_failed_trace(sd, error, ERROR, "failed to defer");
 
-    status = amxd_status_ok;
+    du = calloc(1, sizeof(deferred_userdata_t));
+    when_null_trace(du, error, ERROR, "Alloc error");
+    du->deferred = true;
+    du->deferid = id;
+
+    when_failed_trace(send_dataset_put_request(tlvs, true, du), error, ERROR, "Cannot send request");
+    status = amxd_status_deferred;
+    return status;
+error:
+    free(du);
     return status;
 }
 
@@ -255,14 +265,24 @@ amxd_status_t _MLE_setPendingDataset(UNUSED amxd_object_t* obj,
                                      UNUSED amxd_function_t* func,
                                      amxc_var_t* args,
                                      amxc_var_t* ret) {
+    deferred_userdata_t* du = NULL;
     amxd_status_t status = amxd_status_unknown_error;
-    amxc_var_set_type(ret, AMXC_VAR_ID_CSTRING);
-
+    uint64_t id = 0;
     const char* tlvs = GET_CHAR(args, "tlvs");
 
-    send_dataset_put_request(tlvs, false);
+    amxd_status_t sd = amxd_function_defer(func, &id, ret, NULL, NULL);
+    when_failed_trace(sd, error, ERROR, "failed to defer");
 
-    status = amxd_status_ok;
+    du = calloc(1, sizeof(deferred_userdata_t));
+    when_null_trace(du, error, ERROR, "Alloc error");
+    du->deferred = true;
+    du->deferid = id;
+
+    when_failed_trace(send_dataset_put_request(tlvs, false, du), error, ERROR, "Cannot send request");
+    status = amxd_status_deferred;
+    return status;
+error:
+    free(du);
     return status;
 }
 

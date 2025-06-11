@@ -82,10 +82,49 @@ struct deferred_function_data_t {
     struct deferred_userdata_t* du;
 };
 
-
-static void handle_dataset_response(void* userdata, const char* type) {
+static void handle_generic_response(void* userdata, long httpcode) {
     int ret = 0;
-    amxd_object_t* ds = NULL;
+    amxc_var_t var;
+    amxd_status_t status = amxd_status_ok;
+    struct deferred_function_data_t* df = (struct deferred_function_data_t*) userdata;
+    struct deferred_userdata_t* du = NULL;
+    struct chunk_t* data = NULL;
+
+    amxc_var_init(&var);
+
+    when_null_trace(df, clean, ERROR, "df is NULL");
+    data = df->chunk;
+    when_null_trace(data, clean, ERROR, "data is NULL");
+    when_null_trace(data->memory, clean, ERROR, "No data received");
+    du = df->du;
+
+    ret = amxc_var_set(jstring_t, &var, data->memory);
+    if(!ret && (httpcode != HTTP_OK)) {
+        //try to retrieve the error string
+        ret = amxc_var_set(cstring_t, &var, data->memory);
+    }
+    when_failed_trace(ret, clean, WARNING, "Could not parse retrieved json [%d]", ret);
+
+    if(du && du->deferred) {
+        amxd_status_t s = amxd_function_deferred_done(du->deferid, status, NULL, &var);
+        SAH_TRACE_INFO("Handling deferred function [%" PRIu64 "][%d]", du->deferid, s);
+    } else {
+        SAH_TRACE_INFO("Handling response [%ld] [%s]", httpcode, amxc_var_constcast(cstring_t, &var));
+    }
+
+clean:
+    if(data) {
+        free(data->memory);
+    }
+    free(df);
+    amxc_var_clean(&var);
+    free(du);
+    free(data);
+    return;
+}
+
+static void handle_dataset_response(void* userdata, const char* type, long httpcode) {
+    int ret = 0;
     amxd_object_t* spobj = NULL;
     amxd_status_t s = amxd_status_ok;
     amxd_trans_t trans;
@@ -100,67 +139,90 @@ static void handle_dataset_response(void* userdata, const char* type) {
     amxc_var_init(&hvar);
 
     when_null_trace(data->memory, clean, ERROR, "No data received");
-    ret = amxc_var_set(jstring_t, &var, data->memory);
-    when_failed_trace(ret, clean, WARNING, "Could not parse retrieved json [%d]", ret);
-    ret = amxc_var_convert(&hvar, &var, AMXC_VAR_ID_HTABLE);
-    if(!strcmp(type, "active")) {
-        hvar2 = &hvar;
-    } else {
-        // in case of pending dataset there's an extra layer of depth,
-        // confusingly the pending datset is subobject "ActiveDataset"
-        // (this naming is due to the pending dataset being a combination of parameters
-        //  as defined in the active dataset + some extra params, like 'delay')
-        hvar2 = GET_ARG(&hvar, "ActiveDataset");
+
+    if(httpcode == HTTP_OK) {
+        amxd_object_t* ds = NULL;
+        ret = amxc_var_set(jstring_t, &var, data->memory);
+        when_failed_trace(ret, clean, WARNING, "Could not parse retrieved json [%d]", ret);
+        ret = amxc_var_convert(&hvar, &var, AMXC_VAR_ID_HTABLE);
+        if(!strcmp(type, "active")) {
+            hvar2 = &hvar;
+        } else {
+            // in case of pending dataset there's an extra layer of depth,
+            // confusingly the pending datset is subobject "ActiveDataset"
+            // (this naming is due to the pending dataset being a combination of parameters
+            //  as defined in the active dataset + some extra params, like 'delay')
+            hvar2 = GET_ARG(&hvar, "ActiveDataset");
+        }
+
+        when_failed_trace(ret, clean, WARNING, "Could not convert json variant");
+
+        create_dm_instance(MLE_PATH ".Dataset", type);
+        ds = amxd_dm_findf(thread_get_dm(), "%s.Dataset.%s", MLE_PATH, type);
+        amxd_trans_init(&trans);
+        amxd_trans_set_attr(&trans, amxd_tattr_change_ro, true);
+        amxd_trans_select_object(&trans, ds);
+        amxd_trans_set_value(cstring_t, &trans, "Status", type);
+        amxd_trans_set_value(cstring_t, &trans, "NetworkKey", GET_CHAR(hvar2, "NetworkKey"));
+        amxd_trans_set_value(cstring_t, &trans, "NetworkName", GET_CHAR(hvar2, "NetworkName"));
+        amxd_trans_set_value(cstring_t, &trans, "ExtendedPanID", GET_CHAR(hvar2, "ExtPanId"));
+        amxd_trans_set_value(cstring_t, &trans, "MeshLocalPrefix", GET_CHAR(hvar2, "MeshLocalPrefix"));
+        amxd_trans_set_value(uint16_t, &trans, "PanID", (uint16_t) amxc_var_constcast(int64_t, GET_ARG(hvar2, "PanId")));
+        amxd_trans_set_value(uint16_t, &trans, "Channel", (uint16_t) amxc_var_constcast(int64_t, GET_ARG(hvar2, "Channel")));
+        amxd_trans_set_value(cstring_t, &trans, "PSKc", GET_CHAR(hvar2, "PSKc"));
+        amxd_trans_set_value(uint32_t, &trans, "ChannelMask", (uint32_t) amxc_var_constcast(int64_t, GET_ARG(hvar2, "ChannelMask")));
+        amxc_var_t* delay = GET_ARG(&hvar, "Delay");
+        if(delay) {
+            amxd_trans_set_value(uint32_t, &trans, "DelayTimer", (uint32_t) amxc_var_constcast(int64_t, delay));
+        }
+        spobj = amxd_object_findf(ds, "SecurityPolicy");
+        amxd_trans_select_object(&trans, spobj);
+        secpol = GET_ARG(hvar2, "SecurityPolicy");
+        amxc_string_init(&str, 0);
+        amxc_string_appendf(&str, "%s", GET_BOOL(secpol, "ObtainNetworkKey") ? "o" : "");
+        amxc_string_appendf(&str, "%s", GET_BOOL(secpol, "NativeCommissioning") ? "n" : "");
+        amxc_string_appendf(&str, "%s", GET_BOOL(secpol, "Routers") ? "r" : "");
+        amxc_string_appendf(&str, "%s", GET_BOOL(secpol, "ExternalCommissioning") ? "c" : "");
+        amxc_string_appendf(&str, "%s", GET_BOOL(secpol, "CommercialCommissioning") ? "C" : "");
+        amxc_string_appendf(&str, "%s", GET_BOOL(secpol, "AutonomousEnrollment") ? "e" : "");
+        amxc_string_appendf(&str, "%s", GET_BOOL(secpol, "NonCcmRouters") ? "R" : "");
+        amxd_trans_set_value(cstring_t, &trans, "Flags", amxc_string_get(&str, 0));
+        amxc_string_clean(&str);
+        amxd_trans_set_value(uint16_t, &trans, "RotationTime", (uint16_t) amxc_var_constcast(int64_t, GET_ARG(secpol, "RotationTime")));
+        s = amxd_trans_apply(&trans, thread_get_dm());
+        amxd_trans_clean(&trans);
+        when_failed_trace(s, clean, WARNING, "Transaction failed [%d]", s);
+    } else if(httpcode == HTTP_NO_CONTENT) {
+        // A "204 No content" response is returned when the dataset is empty,
+        // so possibly it got just removed, so we must check to delete it if it still exists in the DM.
+        // This is a typical scenario for when the pending dataset delay timer expires,
+        // so the pending dataset becomes the active dataset, so the pending dataset must be removed.
+        amxd_object_t* dstmpl = amxd_dm_findf(thread_get_dm(), "%s.Dataset", MLE_PATH);
+        amxd_object_t* ds = amxd_object_findf(dstmpl, "%s", type);
+        if(ds) {
+            amxd_trans_init(&trans);
+            amxd_trans_set_attr(&trans, amxd_tattr_change_ro, true);
+            amxd_trans_select_object(&trans, dstmpl);
+            amxd_trans_del_inst(&trans, amxd_object_get_index(ds), NULL);
+            s = amxd_trans_apply(&trans, thread_get_dm());
+            amxd_trans_clean(&trans);
+            when_failed_trace(s, clean, WARNING, "Transaction failed [%d]", s);
+        }
     }
-
-    when_failed_trace(ret, clean, WARNING, "Could not convert json variant");
-
-    create_dm_instance(MLE_PATH ".Dataset", type);
-    ds = amxd_dm_findf(thread_get_dm(), "%s.Dataset.%s", MLE_PATH, type);
-    amxd_trans_init(&trans);
-    amxd_trans_set_attr(&trans, amxd_tattr_change_ro, true);
-    amxd_trans_select_object(&trans, ds);
-    amxd_trans_set_value(cstring_t, &trans, "Status", type);
-    amxd_trans_set_value(cstring_t, &trans, "NetworkKey", GET_CHAR(hvar2, "NetworkKey"));
-    amxd_trans_set_value(cstring_t, &trans, "NetworkName", GET_CHAR(hvar2, "NetworkName"));
-    amxd_trans_set_value(cstring_t, &trans, "ExtendedPanID", GET_CHAR(hvar2, "ExtPanId"));
-    amxd_trans_set_value(cstring_t, &trans, "MeshLocalPrefix", GET_CHAR(hvar2, "MeshLocalPrefix"));
-    amxd_trans_set_value(uint16_t, &trans, "PanID", (uint16_t) amxc_var_constcast(int64_t, GET_ARG(hvar2, "PanId")));
-    amxd_trans_set_value(uint16_t, &trans, "Channel", (uint16_t) amxc_var_constcast(int64_t, GET_ARG(hvar2, "Channel")));
-    amxd_trans_set_value(cstring_t, &trans, "PSKc", GET_CHAR(hvar2, "PSKc"));
-    amxd_trans_set_value(uint32_t, &trans, "ChannelMask", (uint32_t) amxc_var_constcast(int64_t, GET_ARG(hvar2, "ChannelMask")));
-    spobj = amxd_object_findf(ds, "SecurityPolicy");
-    amxd_trans_select_object(&trans, spobj);
-    secpol = GET_ARG(hvar2, "SecurityPolicy");
-    amxc_string_init(&str, 0);
-    amxc_string_appendf(&str, "%s", GET_BOOL(secpol, "ObtainNetworkKey") ? "o" : "");
-    amxc_string_appendf(&str, "%s", GET_BOOL(secpol, "NativeCommissioning") ? "n" : "");
-    amxc_string_appendf(&str, "%s", GET_BOOL(secpol, "Routers") ? "r" : "");
-    amxc_string_appendf(&str, "%s", GET_BOOL(secpol, "ExternalCommissioning") ? "c" : "");
-    amxc_string_appendf(&str, "%s", GET_BOOL(secpol, "CommercialCommissioning") ? "C" : "");
-    amxc_string_appendf(&str, "%s", GET_BOOL(secpol, "AutonomousEnrollment") ? "e" : "");
-    amxc_string_appendf(&str, "%s", GET_BOOL(secpol, "NonCcmRouters") ? "R" : "");
-    amxd_trans_set_value(cstring_t, &trans, "Flags", amxc_string_get(&str, 0));
-    amxc_string_clean(&str);
-    amxd_trans_set_value(uint16_t, &trans, "RotationTime", (uint16_t) amxc_var_constcast(int64_t, GET_ARG(secpol, "RotationTime")));
-    s = amxd_trans_apply(&trans, thread_get_dm());
-    amxd_trans_clean(&trans);
-    when_failed_trace(s, clean, WARNING, "Transaction failed [%d]", s);
 
 clean:
     free(data->memory);
-    data->memory = NULL;
     amxc_var_clean(&hvar);
     amxc_var_clean(&var);
     free(userdata);
 }
 
-static void handle_active_dataset_response(void* userdata) {
-    handle_dataset_response(userdata, "active");
+static void handle_active_dataset_response(void* userdata, long httpcode) {
+    handle_dataset_response(userdata, "active", httpcode);
 }
 
-static void handle_pending_dataset_response(void* userdata) {
-    handle_dataset_response(userdata, "pending");
+static void handle_pending_dataset_response(void* userdata, long httpcode) {
+    handle_dataset_response(userdata, "pending", httpcode);
 }
 
 void send_dataset_request(void) {
@@ -169,8 +231,8 @@ void send_dataset_request(void) {
     when_null_trace(data1, exit, ERROR, "Alloc error");
     when_null_trace(data2, exit, ERROR, "Alloc error");
     SAH_TRACE_INFO("Sending dataset request");
-    send_http_request("http://localhost:8081/node/dataset/active", handle_active_dataset_response, data1);
-    send_http_request("http://localhost:8081/node/dataset/pending", handle_pending_dataset_response, data2);
+    send_http_request(REST_SERVER REST_NODE_DATASET_ACTIVE, handle_active_dataset_response, data1);
+    send_http_request(REST_SERVER REST_NODE_DATASET_PENDING, handle_pending_dataset_response, data2);
     return;
 exit:
     free(data1);
@@ -178,19 +240,35 @@ exit:
     return;
 }
 
-void send_dataset_put_request(const char* tlvs, bool active) {
+amxd_status_t send_dataset_put_request(const char* tlvs, bool active, deferred_userdata_t* du) {
+    struct chunk_t* data = calloc(1, sizeof(struct chunk_t));
+    struct deferred_function_data_t* df = calloc(1, sizeof(struct deferred_function_data_t));
+    when_null_trace(data, error, ERROR, "Alloc error");
+    when_null_trace(df, error, ERROR, "Alloc error");
+    df->chunk = data;
+    df->du = du;
     if(active) {
-        send_http_put_request("http://localhost:8081/node/dataset/active", tlvs, NULL);
+        send_http_put_request(REST_SERVER REST_NODE_DATASET_ACTIVE, tlvs, handle_generic_response, data, df);
     } else {
-        send_http_put_request("http://localhost:8081/node/dataset/pending", tlvs, NULL);
+        send_http_put_request(REST_SERVER REST_NODE_DATASET_PENDING, tlvs, handle_generic_response, data, df);
+    }
+    return amxd_status_ok;
+error:
+    free(data);
+    free(df);
+    return amxd_status_unknown_error;
+}
+
+void send_dataset_put_json_request(const char* jsonstring, bool active) {
+    if(active) {
+        send_http_put_json_request(REST_SERVER REST_NODE_DATASET_ACTIVE, jsonstring, NULL, NULL);
+    } else {
+        send_http_put_json_request(REST_SERVER REST_NODE_DATASET_PENDING, jsonstring, NULL, NULL);
     }
 }
 
-void send_dataset_put_json_request(const char* jsonstring) {
-    send_http_put_json_request("http://localhost:8081/node/dataset/active", jsonstring, NULL);
-}
-
-static void handle_dataset_tlvs_response(void* userdata) {
+static void handle_dataset_tlvs_response(void* userdata, long httpcode) {
+    (void) httpcode;
     int ret = 0;
     struct deferred_function_data_t* df = (struct deferred_function_data_t*) userdata;
     struct chunk_t* data = NULL;
@@ -230,9 +308,9 @@ amxd_status_t send_dataset_tlvs_request(deferred_userdata_t* du, bool active) {
     df->du = du;
     const char* url = NULL;
     if(active) {
-        url = "http://localhost:8081/node/dataset/active";
+        url = REST_SERVER REST_NODE_DATASET_ACTIVE;
     } else {
-        url = "http://localhost:8081/node/dataset/pending";
+        url = REST_SERVER REST_NODE_DATASET_PENDING;
     }
     send_http_request_with_header(url, handle_dataset_tlvs_response, "Accept: text/plain", data, df);
     return amxd_status_ok;
@@ -242,7 +320,7 @@ error:
     return amxd_status_unknown_error;
 }
 
-static void handle_nodeinfo_response(void* userdata) {
+static void handle_nodeinfo_response(void* userdata, long httpcode) {
     int ret = 0;
     amxc_var_t var;
     amxc_var_t hvar;
@@ -251,6 +329,7 @@ static void handle_nodeinfo_response(void* userdata) {
     amxc_var_init(&var);
     amxc_var_init(&hvar);
 
+    when_true_trace(httpcode != HTTP_OK, clean2, ERROR, "HTTP response [%ld]", httpcode);
     when_null_trace(data, clean2, ERROR, "Data is null");
     when_null_trace(data->memory, clean, ERROR, "No data received");
     ret = amxc_var_set(jstring_t, &var, data->memory);
@@ -319,9 +398,8 @@ static void handle_nodeinfo_response(void* userdata) {
 
 clean:
     free(data->memory);
-    data->memory = NULL;
-    free(userdata);
 clean2:
+    free(data);
     amxc_var_clean(&var);
     amxc_var_clean(&hvar);
     return;
@@ -331,17 +409,19 @@ void send_nodeinfo_request(void) {
     struct chunk_t* data = calloc(1, sizeof(struct chunk_t));
     when_null_trace(data, exit, ERROR, "Alloc error");
     SAH_TRACE_INFO("Sending node request");
-    send_http_request("http://localhost:8081/node", handle_nodeinfo_response, data);
+    send_http_request(REST_SERVER REST_NODE, handle_nodeinfo_response, data);
 exit:
     return;
 }
 
-static void handle_coprocessorinfo_response(void* userdata) {
+static void handle_coprocessorinfo_response(void* userdata, long httpcode) {
     int ret = 0;
     struct chunk_t* data = (struct chunk_t*) userdata;
     amxc_var_t var;
     amxc_var_init(&var);
 
+    when_true_trace(httpcode != HTTP_OK, clean2, ERROR, "HTTP response [%ld]", httpcode);
+    when_null_trace(data, clean2, ERROR, "No data received");
     when_null_trace(data->memory, clean2, ERROR, "No data received");
     ret = amxc_var_set(cstring_t, &var, data->memory);
     when_failed_trace(ret, clean1, ERROR, "Could not parse retrieved data [%d]", ret);
@@ -374,24 +454,33 @@ static void handle_coprocessorinfo_response(void* userdata) {
 
 clean1:
     free(data->memory);
-    data->memory = NULL;
 clean2:
     amxc_var_clean(&var);
     free(data);
-    data = NULL;
 }
 
 void send_coprocessorinfo_request(void) {
     struct chunk_t* data = calloc(1, sizeof(struct chunk_t));
     when_null_trace(data, exit, ERROR, "Alloc error");
     SAH_TRACE_INFO("Sending coprocessor info request");
-    send_http_request("http://localhost:8081/node/coprocessor/version", handle_coprocessorinfo_response, data);
+    send_http_request(REST_SERVER REST_NODE_COPROCESSOR_VERSION, handle_coprocessorinfo_response, data);
 exit:
     return;
 }
 
 void send_thread_set_state_request(bool enable) {
-    send_http_put_request("http://localhost:8081/node/state", (enable ? "\"enable\"" : "\"disable\""), NULL);
+    struct chunk_t* data = calloc(1, sizeof(struct chunk_t));
+    struct deferred_function_data_t* df = calloc(1, sizeof(struct deferred_function_data_t));
+    when_null_trace(data, error, ERROR, "Alloc error");
+    when_null_trace(df, error, ERROR, "Alloc error");
+    df->chunk = data;
+    df->du = NULL;
+    send_http_put_request(REST_SERVER REST_NODE_STATE, (enable ? "\"enable\"" : "\"disable\""), handle_generic_response, data, df);
+    return;
+error:
+    free(data);
+    free(df);
+    return;
 }
 
 void init_rest(void) {

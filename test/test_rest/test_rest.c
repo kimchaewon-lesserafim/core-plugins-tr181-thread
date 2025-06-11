@@ -116,7 +116,7 @@ char* get_output(void) {
 void __wrap_send_http_request(const char* url, httpreq_cb_fn_t func, struct chunk_t* userdata) {
     printf("mocked send_http_request()\n");
     userdata->memory = strdup(get_output());
-    func(userdata);
+    func(userdata, 200);
 }
 
 amxd_dm_t* PRIVATE __wrap_thread_get_dm(void) {

@@ -59,12 +59,15 @@ struct chunk_t {
     size_t size;
 };
 
-typedef void (* httpreq_cb_fn_t) (void* userdata);
+typedef void (* httpreq_cb_fn_t) (void* userdata, long httpcode);
 
 void send_http_request(const char* url, httpreq_cb_fn_t func, struct chunk_t* userdata);
 void send_http_request_with_header(const char* url, httpreq_cb_fn_t func, const char* header, struct chunk_t* chunk, void* userdata);
-void send_http_put_request(const char* url, const char* putdata, void* userdata);
-void send_http_put_json_request(const char* url, const char* putdata, void* userdata);
+void send_http_put_request(const char* url, const char* putdata, httpreq_cb_fn_t func, struct chunk_t* chunk, void* userdata);
+void send_http_put_json_request(const char* url, const char* putdata, httpreq_cb_fn_t func, void* userdata);
 int init_webservice_connection(void);
+
+#define HTTP_OK 200
+#define HTTP_NO_CONTENT 204
 
 #endif

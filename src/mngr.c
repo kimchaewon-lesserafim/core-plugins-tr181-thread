@@ -118,15 +118,16 @@ amxd_status_t _polling_set_interval(amxd_object_t* object,
 
 static void handle_first_start(amxp_timer_t* timer, UNUSED void* priv) {
     amxd_object_t* threadobj = amxd_dm_findf(thread_get_dm(), "%s", THREAD_DM);
-    const char* thread_dataset = get_prefixed_value(cstring_t, threadobj, "InitialDataSet");
+    char* thread_dataset = get_prefixed_value(cstring_t, threadobj, "InitialDataSet");
     set_prefixed_bool_param(THREAD_DM, "FirstStart", false);
 
     when_str_empty_trace(thread_dataset, exit, WARNING, "No initial dataset found in environment variable");
     SAH_TRACE_INFO("First start: loading initial thread data set");
     when_failed_trace(system("ot-ctl dataset init new"), exit, ERROR, "Could not init random dataset");
-    send_dataset_put_json_request(thread_dataset);
+    send_dataset_put_json_request(thread_dataset, false);
 
 exit:
+    free(thread_dataset);
     amxp_timer_delete(&timer);
     return;
 }

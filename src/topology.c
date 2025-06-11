@@ -69,7 +69,9 @@
 
 
 #include "thread.h"
+#include "dm.h"
 #include "curl.h"
+#include "rest.h"
 #include "otbr.h"
 #include "topology.h"
 
@@ -433,7 +435,7 @@ exit:
 }
 
 
-static void handle_topology_response(void* userdata) {
+static void handle_topology_response(void* userdata, long httpcode) {
     int ret = 0;
     amxc_var_t var;
     amxc_var_t hvar;
@@ -444,6 +446,7 @@ static void handle_topology_response(void* userdata) {
     struct chunk_t* topo_data = (struct chunk_t*) userdata;
     when_null_trace(topo_data, clean2, ERROR, "No topology found");
     when_null_trace(topo_data->memory, clean2, ERROR, "No topology found");
+    when_true_trace(httpcode != HTTP_OK, clean, WARNING, "Topology not available [%ld]", httpcode);
 
     ret = amxc_var_set(jstring_t, &var, topo_data->memory);
     when_failed_trace(ret, clean, ERROR, "Could not parse retrieved json diagnostics [%d]", ret);
@@ -511,7 +514,6 @@ static void handle_topology_response(void* userdata) {
 
 clean:
     free(topo_data->memory);
-    topo_data->memory = NULL;
 clean2:
     amxc_var_clean(&var);
     amxc_var_clean(&hvar);
@@ -523,6 +525,6 @@ void send_topology_request(void) {
     struct chunk_t* topo_data = calloc(1, sizeof(struct chunk_t));
 
     SAH_TRACE_INFO("Sending topology request");
-    send_http_request("http://localhost:8081/diagnostics", handle_topology_response, topo_data);
+    send_http_request(REST_SERVER REST_DIAGNOSTICS, handle_topology_response, topo_data);
 }
 

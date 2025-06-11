@@ -58,9 +58,18 @@ void send_dataset_request(void);
 void send_nodeinfo_request(void);
 void send_coprocessorinfo_request(void);
 amxd_status_t send_dataset_tlvs_request(deferred_userdata_t* du, bool active);
-void send_dataset_put_request(const char* tlvs, bool active);
-void send_dataset_put_json_request(const char* jsonstring);
+amxd_status_t send_dataset_put_request(const char* tlvs, bool active, deferred_userdata_t* du);
+void send_dataset_put_json_request(const char* jsonstring, bool active);
 void send_thread_set_state_request(bool enable);
 void init_rest(void);
+
+#define REST_SERVER "http://localhost:8081"
+#define REST_NODE "/node"
+#define REST_NODE_DATASET "/node/dataset"
+#define REST_NODE_DATASET_ACTIVE "/node/dataset/active"
+#define REST_NODE_DATASET_PENDING "/node/dataset/pending"
+#define REST_NODE_COPROCESSOR_VERSION "/node/coprocessor/version"
+#define REST_NODE_STATE "/node/state"
+#define REST_DIAGNOSTICS "/diagnostics"
 
 #endif
