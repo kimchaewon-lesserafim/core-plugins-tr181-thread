@@ -1,0 +1,88 @@
+name: tr181-thread
+short_description: "TR181 Thread Datamodel"
+long_description: "TR181 Thread Datamodel"
+
+type: plugin
+category: tr181-manager
+
+urls:
+  opensource: "https://gitlab.com/prpl-foundation/components/core/plugins/tr181-thread"
+
+licenses:
+- name: "BSD-2-Clause-Patent"
+  holder: "SoftAtHome"
+
+configs:
+  CONFIG_SAH_SERVICES_TR181THREAD:
+    super: True
+    default: y
+    type: bool
+    description: "Build Thread service"
+
+makefiles:
+  compile:
+    - directory: "src"
+  clean:
+    - directory: "src"
+    - directory: "test"
+  test:
+    - directory: "test"
+      target: "run"
+    - directory: "test"
+      target: "coverage"
+
+artifacts:
+- source: "output/$(MACHINE)/$(COMPONENT).so"
+  destination: "/usr/lib/amx/$(COMPONENT)/$(COMPONENT).so"
+  permissions: "0644"
+  version: False
+- source: "odl/*.odl"
+  destination: "/etc/amx/$(COMPONENT)/"
+  permissions: "0644"
+- source: "/usr/bin/amxrt"
+  destination: "/usr/bin/$(COMPONENT)"
+  symbolic: "True"
+- source: "scripts/$(COMPONENT).sh"
+  destination: "$(INITDIR)/$(COMPONENT)"
+  permissions: "0755"
+  procmon: False
+  init:
+    start: 99
+    stop: 88
+  backup:
+    order: 10
+
+dependencies:
+  compile:
+  - name: "libsahtrace"
+    min: "*"
+  - name: "libamxc"
+    min: "*"
+  - name: "libamxp"
+    min: "*"
+  - name: "libamxd"
+    min: "*"
+  - name: "libamxo"
+    min: "*"
+  - name: "libamxb"
+    min: "*"
+  - name: "libamxj"
+    min: "*"
+  - name: "yajl"
+    min: "*"
+  - name: "curl"
+    min: "*"
+  runtime:
+  - name: "libsahtrace"
+  - name: "libamxc"
+  - name: "libamxp"
+  - name: "libamxd"
+  - name: "libamxo"
+  - name: "libamxb"
+  - name: "libamxj"
+  - name: "yajl"
+  - name: "amxrt"
+  - name: "mod-sahtrace"
+  - name: "curl"
+  - name: "mod-dmext"
+

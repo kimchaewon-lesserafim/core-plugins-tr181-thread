@@ -1,0 +1,74 @@
+#!/usr/bin/amxrt
+
+%config {
+    // Application name
+    name = "tr181-thread";
+
+    // amxo parser config-options
+    import-dirs = [ "${prefix}${plugin-dir}/${name}", "${prefix}${plugin-dir}", "/usr/lib/amx/modules", "/etc/amx/modules" ];
+    include-dirs = [ ".", "${prefix}${cfg-dir}/${name}", "${prefix}/${cfg-dir}", "/usr/lib/amx/modules", "/etc/amx/modules" ];
+    import-dbg = true;
+
+    // amxrt config-options
+    //auto-detect = true;
+    auto-connect = true;
+    //daemon = false;
+    priority = 0;
+    pid-file = true;
+
+    // Application specific settings
+    // persistent storage location
+    storage-path = "${rw_data_path}/${name}/";
+    odl = {
+        load-dm-events = false,
+        dm-save = true,
+        dm-save-on-changed = true,
+        dm-save-delay = 1000,
+        directory = "${storage-path}"
+    };
+
+    populate-behavior = {
+        unknown-parameter = "add"
+    };
+
+    // main files
+    definition_file = "${name}_definition.odl";
+    extra_file = "${name}_extra.odl";
+    defaults_file = "${name}_defaults.odl";
+
+    // bus specific configuration
+    pcb = {
+        register-name = "${name}"
+    };
+
+    sahtrace = {
+        type = "stdout",
+        level = 500
+    };
+    trace-zones = ["thread"];
+
+    uris = [
+    ];
+
+    usp = {
+        translate =  { "'Thread.'" = "Device.Thread." },
+        EndpointID = "$(USP_ENDPOINT_ID)",
+        registrations = [
+            "Device.Thread."
+        ]
+    };
+
+    %global global_vendor_prefix_ = "X_PRPLWARE-COM_";
+}
+
+import "mod-dmext.so";
+import "${name}.so" as "${name}";
+
+include "${definition_file}";
+#include "${extra_file}";
+#include "mod_sahtrace.odl";
+?include "${storage-path}":"${defaults_file}";
+
+%define {
+    entry-point tr181-thread.thread_main;
+}
