@@ -117,17 +117,44 @@ amxd_status_t _polling_set_interval(amxd_object_t* object,
 }
 
 static void handle_first_start(amxp_timer_t* timer, UNUSED void* priv) {
-    amxd_object_t* threadobj = amxd_dm_findf(thread_get_dm(), "%s", THREAD_DM);
-    char* thread_dataset = get_prefixed_value(cstring_t, threadobj, "InitialDataSet");
-    set_prefixed_bool_param(THREAD_DM, "FirstStart", false);
+    char* panid = getenv("THREAD_PANID");
+    char* ext_panid = getenv("THREAD_EXT_PANID");
+    char* network_name = getenv("THREAD_NETWORK_NAME");
+    char* network_key = getenv("THREAD_NETWORK_KEY");
+    const char** initcmd = NULL;
+    const char prefix[] = "0x";
+    amxc_string_t panid_prefixed;
+    amxc_string_init(&panid_prefixed, 0);
 
-    when_str_empty_trace(thread_dataset, exit, WARNING, "No initial dataset found in environment variable");
+    set_prefixed_bool_param(THREAD_DM, "FirstStart", false);
+    when_str_empty_trace(panid, exit, WARNING, "No panid found in environment variable");
+    when_str_empty_trace(ext_panid, exit, WARNING, "No ext_panid found in environment variable");
+    when_str_empty_trace(network_name, exit, WARNING, "No network_name found in environment variable");
+    when_str_empty_trace(network_key, exit, WARNING, "No network_key found in environment variable");
+
+    SAH_TRACE_INFO("First start: initialize new thread data set");
+    initcmd = (const char*[]) {"/usr/sbin/ot-ctl", "dataset", "init", "new", NULL};
+    when_failed_trace(exec_command(initcmd), exit, ERROR, "Could not init random dataset");
+
     SAH_TRACE_INFO("First start: loading initial thread data set");
-    when_failed_trace(system("ot-ctl dataset init new"), exit, ERROR, "Could not init random dataset");
-    send_dataset_put_json_request(thread_dataset, false);
+    amxc_string_appendf(&panid_prefixed, "%s%s", prefix, panid);
+    initcmd = (const char*[]) {"/usr/sbin/ot-ctl", "dataset", "panid", amxc_string_get(&panid_prefixed, 0), NULL};
+    when_failed_trace(exec_command(initcmd), exit, ERROR, "Could not init panid");
+
+    initcmd = (const char*[]) {"/usr/sbin/ot-ctl", "dataset", "extpanid", ext_panid, NULL};
+    when_failed_trace(exec_command(initcmd), exit, ERROR, "Could not init extpanid");
+
+    initcmd = (const char*[]) {"/usr/sbin/ot-ctl", "dataset", "networkname", network_name, NULL};
+    when_failed_trace(exec_command(initcmd), exit, ERROR, "Could not init networkname");
+
+    initcmd = (const char*[]) {"/usr/sbin/ot-ctl", "dataset", "networkkey", network_key, NULL};
+    when_failed_trace(exec_command(initcmd), exit, ERROR, "Could not init networkkey");
+
+    initcmd = (const char*[]) {"/usr/sbin/ot-ctl", "dataset", "commit", "pending", NULL};
+    when_failed_trace(exec_command(initcmd), exit, ERROR, "Could not commit pending dataset");
 
 exit:
-    free(thread_dataset);
+    amxc_string_clean(&panid_prefixed);
     amxp_timer_delete(&timer);
     return;
 }

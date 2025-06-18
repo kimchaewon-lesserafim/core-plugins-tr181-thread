@@ -40,11 +40,6 @@
         %persistent bool '${global_vendor_prefix_}FirstStart' = true;
 
         /**
-        * Initial Thread dataset to use in case of "first start"
-        */
-        %persistent string '${global_vendor_prefix_}InitialDataSet' = "$(THREAD_DATASET)";
-
-        /**
         * Polling interval in seconds for retrieve info from all known thread
         * devices to build a topology. If set to zero, no polling will occur.
         */

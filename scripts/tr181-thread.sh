@@ -16,7 +16,10 @@ case $1 in
         echo 0 > /proc/sys/net/ipv6/conf/default/disable_ipv6
         if [ -f ${envfile} ]; then
             source ${envfile}
-            export THREAD_DATASET="{\"PanId\":$((16#${THREAD_PANID})),\"ExtPanId\":\"${THREAD_EXT_PANID}\",\"NetworkName\":\"${THREAD_NETWORK_NAME}\",\"NetworkKey\":\"${THREAD_NETWORK_KEY}\"}"
+            export THREAD_PANID THREAD_EXT_PANID THREAD_NETWORK_NAME THREAD_NETWORK_KEY
+        fi
+        if [ -f /etc/amx/tr181-thread/extra_init.sh ]; then
+           /etc/amx/tr181-thread/extra_init.sh $1
         fi
         ${name} -D
         ;;
@@ -26,6 +29,9 @@ case $1 in
                 kill `cat ${pidfile}`
             fi
             rm ${pidfile}
+        fi
+        if [ -f /etc/amx/tr181-thread/extra_init.sh ]; then
+           /etc/amx/tr181-thread/extra_init.sh $1
         fi
         ;;
     debuginfo)
