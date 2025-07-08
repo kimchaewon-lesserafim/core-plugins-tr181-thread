@@ -123,28 +123,30 @@ static void set_otbr_status(const char* status) {
     }
 }
 
-static void print_trace_char_array(const char* command[], int err) {
+static void print_trace_char_array(const char* command[], int err, int result) {
     amxc_string_t str;
     amxc_string_init(&str, 0);
 
     for(int i = 0; command[i] != NULL; i++) {
         amxc_string_appendf(&str, "%s ", command[i]);
     }
-    SAH_TRACE_INFO("exec: [%s] [%s]", amxc_string_get(&str, 0), err == 0 ? "OK" : "FAIL");
+    SAH_TRACE_INFO("exec: [%s] [%s] result: [%d] ", amxc_string_get(&str, 0), err == 0 ? "TX OK" : "TX FAIL", result);
     amxc_string_clean(&str);
 }
 
 int exec_command(const char* command[]) {
     int err = 0;
+    int result = 0;
     amxp_subproc_t* subproc = NULL;
 
     amxp_subproc_new(&subproc);
     err = amxp_subproc_vstart_wait(subproc, SYNC_PROCESS_TIMEOUT_MS, (char**) command);
+    result = amxp_subproc_get_exitstatus(subproc);
     amxp_subproc_delete(&subproc);
 
-    print_trace_char_array(command, err);
+    print_trace_char_array(command, err, result);
 
-    return err;
+    return result;
 }
 
 static void slot_proc_stop(const char* const sig_name,
