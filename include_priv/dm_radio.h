@@ -77,5 +77,9 @@ amxd_status_t _Radio_EnergyScan(amxd_object_t* obj,
                                 amxd_function_t* func,
                                 amxc_var_t* args,
                                 amxc_var_t* ret);
+amxd_status_t change_radio_state(bool state);
+void _Radio_set_state(const char* const sig_name,
+                      const amxc_var_t* const data,
+                      void* const priv);
 
 #endif

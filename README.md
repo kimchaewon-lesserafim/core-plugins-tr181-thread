@@ -25,7 +25,7 @@ To connect to a Thread network (attaching to an existing one, or creating a new 
   * See this description and example for creating a thread dataset:  https://github.com/openthread/openthread/blob/main/src/cli/README_DATASET.md
   * On any thread device (including within this container) a dataset can be created using the ot-ctl command line utility, and the hex string describing it can be retrieved using `ot-ctl dataset active -x`
 * set the dataset using Device.Thread.MLE.{i}.setActiveDataset()
-* (optional) Enable the wpan0 interface using Device.Thread.Radio.{i}.Enable=true
+* Enable the wpan0 interface using Device.Thread.Radio.{i}.Enable=true (already Enabled by default)
 * Enable the Thread radio using Device.Thread.MLE.{i}.Enable=true
   * if this command is executed without first enabling the radio, the radio will be enabled automatically.
 

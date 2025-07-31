@@ -70,7 +70,9 @@
 #include <debug/sahtrace_macros.h>
 
 #include "thread.h"
+#include "dm.h"
 #include "dm_radio.h"
+#include "rest.h"
 #include "netlink.h"
 
 #define ME "thread"
@@ -90,12 +92,13 @@ static int netlink_fd = -1;
 static void handle_interface_status(struct ifinfomsg* ifi) {
     amxd_trans_t trans;
     amxd_object_t* radioobj = amxd_dm_findf(thread_get_dm(), "%s", RADIO_PATH);
+    amxd_object_t* mleobj = amxd_dm_findf(thread_get_dm(), "%s", MLE_PATH);
     int ifup = ifi->ifi_flags & IFF_UP;
 
     char* curr_status = amxd_object_get_value(cstring_t, radioobj, "Status", NULL);
-    int curr_ifup = (strcmp(curr_status, "Down") ? 1 : 0);
+    int curr_ifup = (!strcmp(curr_status, "Up") ? 1 : 0);
 
-    SAH_TRACE_INFO("Curr_status [%s] [%d] new status [%d]", curr_status, curr_ifup, ifup);
+    SAH_TRACE_INFO("Previous radio Status [%s/%d], new radio status [%s/%d]", curr_status, curr_ifup, (ifup ? "Up" : "Down"), ifup);
     if(curr_ifup != ifup) {
         amxd_trans_init(&trans);
         amxd_trans_set_attr(&trans, amxd_tattr_change_ro, true);
@@ -118,6 +121,17 @@ static void handle_interface_status(struct ifinfomsg* ifi) {
                 SAH_TRACE_INFO("Transaction error [%d]", s);
             }
             amxd_trans_clean(&trans);
+        }
+
+        // This is a workaround in OTBR to force persistency of the radio Enable flag:
+        // if OTBR comes up after launch, but radio should have been disabled, then disable it now
+        bool radio_enable = amxd_object_get_value(bool, radioobj, "Enable", NULL);
+        if(ifup && !radio_enable) {
+            change_radio_state(false);
+        }
+        bool mle_enable = amxd_object_get_value(bool, mleobj, "Enable", NULL);
+        if(ifup && radio_enable && mle_enable) {
+            send_thread_set_state_request(true);
         }
     }
     free(curr_status);

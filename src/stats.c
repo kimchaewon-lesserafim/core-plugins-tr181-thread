@@ -66,6 +66,7 @@
 
 #include "netlink.h"
 #include "stats.h"
+#include "thread.h"
 
 #define ME "thread"
 
@@ -295,7 +296,7 @@ static amxd_status_t read_mle_stats_cli(amxc_var_t* result) {
     char line[1024] = {0};
     amxd_status_t status = amxd_status_unknown_error;
 
-    fp = popen("ot-ctl counters mac", "r");
+    fp = popen(OT_CTL_COMMAND " counters mac", "r");
     when_null_trace(fp, exit, ERROR, "Could not get MLE counters");
 
     //amxc_var_t* entry = amxc_var_add(amxc_htable_t, result, NULL);

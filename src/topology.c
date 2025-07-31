@@ -404,7 +404,9 @@ static void dm_addTopologyNode(amxc_var_t* dev) {
     const char* extaddress = GET_CHAR(dev, "ExtAddress");
     amxd_object_t* node = dev_getOrCreateNode(extaddress);
     amxc_string_t mode;
+    amxc_ts_t now;
 
+    amxc_ts_now(&now);
     dev_getMode(dev, &mode);
 
     uint16_t rloci = (uint16_t) amxc_var_constcast(int64_t, GET_ARG(dev, "Rloc16"));
@@ -417,6 +419,7 @@ static void dm_addTopologyNode(amxc_var_t* dev) {
     amxd_trans_init(&trans);
     amxd_trans_set_attr(&trans, amxd_tattr_change_ro, true);
     amxd_trans_select_object(&trans, node);
+    amxd_trans_set_value(amxc_ts_t, &trans, "LastContactTime", &now);
     amxd_trans_set_value(cstring_t, &trans, "ExtendedMAC", extaddress);
     amxd_trans_set_value(uint16_t, &trans, "Rloc16", rloci);
     amxd_trans_set_value(cstring_t, &trans, "RoutingRole", ((rloci & 0x1ff) != 0) ? "child" :

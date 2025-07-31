@@ -119,6 +119,9 @@
         */
         %persistent object Radio [] {
             on event "dm:instance-added" call radio_added;
+            on event "dm:object-changed" call set_state
+                filter 'parameters.Enable.to == true ||
+                        parameters.Enable.to == false';
             counted with RadioNumberOfEntries;
 
             /**
@@ -571,7 +574,7 @@
                 * has received data from remote node.
                 * @version 2.19
                 */
-                %persistent %read-only datetime LastContactTime;
+                %persistent %volatile %read-only datetime LastContactTime;
 
                 /**
                 * Unique MacID of the node.

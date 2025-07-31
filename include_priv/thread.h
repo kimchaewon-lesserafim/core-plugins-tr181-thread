@@ -88,6 +88,8 @@
 
 #define ROUTINGROUTER_PATH "Device.Routing.Router."
 
+#define OT_CTL_COMMAND "/usr/sbin/ot-ctl"
+
 #define UNUSED __attribute__((unused))
 
 typedef struct _thread_app {

@@ -133,24 +133,24 @@ static void handle_first_start(amxp_timer_t* timer, UNUSED void* priv) {
     when_str_empty_trace(network_key, exit, WARNING, "No network_key found in environment variable");
 
     SAH_TRACE_INFO("First start: initialize new thread data set");
-    initcmd = (const char*[]) {"/usr/sbin/ot-ctl", "dataset", "init", "new", NULL};
+    initcmd = (const char*[]) {OT_CTL_COMMAND, "dataset", "init", "new", NULL};
     when_failed_trace(exec_command(initcmd), exit, ERROR, "Could not init random dataset");
 
     SAH_TRACE_INFO("First start: loading initial thread data set");
     amxc_string_appendf(&panid_prefixed, "%s%s", prefix, panid);
-    initcmd = (const char*[]) {"/usr/sbin/ot-ctl", "dataset", "panid", amxc_string_get(&panid_prefixed, 0), NULL};
+    initcmd = (const char*[]) {OT_CTL_COMMAND, "dataset", "panid", amxc_string_get(&panid_prefixed, 0), NULL};
     when_failed_trace(exec_command(initcmd), exit, ERROR, "Could not init panid");
 
-    initcmd = (const char*[]) {"/usr/sbin/ot-ctl", "dataset", "extpanid", ext_panid, NULL};
+    initcmd = (const char*[]) {OT_CTL_COMMAND, "dataset", "extpanid", ext_panid, NULL};
     when_failed_trace(exec_command(initcmd), exit, ERROR, "Could not init extpanid");
 
-    initcmd = (const char*[]) {"/usr/sbin/ot-ctl", "dataset", "networkname", network_name, NULL};
+    initcmd = (const char*[]) {OT_CTL_COMMAND, "dataset", "networkname", network_name, NULL};
     when_failed_trace(exec_command(initcmd), exit, ERROR, "Could not init networkname");
 
-    initcmd = (const char*[]) {"/usr/sbin/ot-ctl", "dataset", "networkkey", network_key, NULL};
+    initcmd = (const char*[]) {OT_CTL_COMMAND, "dataset", "networkkey", network_key, NULL};
     when_failed_trace(exec_command(initcmd), exit, ERROR, "Could not init networkkey");
 
-    initcmd = (const char*[]) {"/usr/sbin/ot-ctl", "dataset", "commit", "pending", NULL};
+    initcmd = (const char*[]) {OT_CTL_COMMAND, "dataset", "commit", "pending", NULL};
     when_failed_trace(exec_command(initcmd), exit, ERROR, "Could not commit pending dataset");
 
 exit:

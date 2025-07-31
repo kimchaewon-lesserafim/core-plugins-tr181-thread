@@ -227,8 +227,8 @@ static void start_otbr_agent(bool force) {
     char* lan_itf = NULL;
     char* tty_dev = NULL;
     amxd_object_t* threadobj = amxd_dm_findf(thread_get_dm(), "%s", THREAD_DM);
-    amxd_object_t* radioobj = amxd_dm_findf(thread_get_dm(), "%s", RADIO_PATH);
-    bool enable = amxd_object_get_value(bool, radioobj, "Enable", NULL);
+    amxd_object_t* brobj = amxd_dm_findf(thread_get_dm(), "%s", BR_PATH);
+    bool enable = amxd_object_get_value(bool, brobj, "Enable", NULL);
     amxc_string_t otbrcmd;
     amxc_string_init(&otbrcmd, 0);
 
@@ -324,7 +324,7 @@ static char* otbr_getPrefix(const char* type) {
     amxc_string_t cmd;
 
     amxc_string_init(&cmd, 0);
-    amxc_string_appendf(&cmd, "ot-ctl br %s favored", type);
+    amxc_string_appendf(&cmd, OT_CTL_COMMAND " br %s favored", type);
 
     fp = popen(amxc_string_get(&cmd, 0), "r");
     when_null_trace(fp, exit, ERROR, "Cannot run ot-ctl");

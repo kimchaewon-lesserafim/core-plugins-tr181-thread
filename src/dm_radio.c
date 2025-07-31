@@ -58,6 +58,7 @@
 #include <debug/sahtrace_macros.h>
 
 #include "thread.h"
+#include "otbr.h"
 #include "dm.h"
 #include "dm_radio.h"
 
@@ -147,7 +148,7 @@ static amxd_status_t scan_cli(amxc_var_t* result) {
     char line[LINE_BUFFER_SIZE] = {0};
     amxd_status_t status = amxd_status_unknown_error;
 
-    fp = popen("ot-ctl scan", "r");
+    fp = popen(OT_CTL_COMMAND " scan", "r");
     when_null_trace(fp, exit, ERROR, "Could not start scan");
 
     while(fgets(line, sizeof(line), fp)) {
@@ -178,7 +179,7 @@ static amxd_status_t energyscan_cli(amxc_var_t* result) {
     char line[LINE_BUFFER_SIZE] = {0};
     amxd_status_t status = amxd_status_unknown_error;
 
-    fp = popen("ot-ctl scan energy", "r");
+    fp = popen(OT_CTL_COMMAND " scan energy", "r");
     when_null_trace(fp, exit, ERROR, "Could not start scan");
 
     while(fgets(line, sizeof(line), fp)) {
@@ -219,6 +220,27 @@ amxd_status_t _Radio_EnergyScan(UNUSED amxd_object_t* obj,
     status = energyscan_cli(ret);
 
     return status;
+}
+
+amxd_status_t change_radio_state(bool state) {
+    const char** cmd = (const char*[]) {OT_CTL_COMMAND, "ifconfig", (state ? "up" : "down"), NULL};
+    when_failed_trace(exec_command(cmd), error, WARNING, "Cannot set thread radio to [%s]", (state ? "up" : "down"));
+    SAH_TRACE_INFO("Set radio state to [%s]", (state ? "enabled" : "disabled"));
+
+    return amxd_status_ok;
+error:
+    return amxd_status_unknown_error;
+}
+
+void _Radio_set_state(UNUSED const char* const sig_name,
+                      const amxc_var_t* const data,
+                      UNUSED void* const priv) {
+    amxc_var_t* params = GET_ARG(data, "parameters");
+    amxc_var_t* enable = GET_ARG(params, "Enable");
+    if(enable) {
+        bool state = GET_BOOL(enable, "to");
+        change_radio_state(state);
+    }
 }
 
 void init_dm_radio(void) {
